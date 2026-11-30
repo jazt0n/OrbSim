@@ -1,0 +1,381 @@
+using System;
+using System.Collections.Generic;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+
+namespace OrbSim;
+
+internal sealed class EffectsManager
+{
+    private readonly Star[] _stars;
+    private readonly List<ExplosionParticle> _explosionParticles = new(64);
+    private readonly List<RcsPuff> _rcsPuffs = new(48);
+    private readonly Random _rng = new();
+
+    private CelestialBody _crashBody;
+    private Vector2 _crashLocalOffset;
+    private float _explosionRingRadius;
+    private float _explosionRingAlpha;
+    private float _rcsSpawnTimer;
+
+    public bool HasActiveCrashSite => _crashBody != null;
+    public Vector2 CrashWorldPosition => _crashBody != null ? _crashBody.Position + _crashLocalOffset : Vector2.Zero;
+
+    public EffectsManager()
+    {
+        var starRng = new Random(42);
+        _stars = new Star[260];
+        for (int i = 0; i < _stars.Length; i++)
+        {
+            float brightness = 0.25f + (float)starRng.NextDouble() * 0.65f;
+            _stars[i] = new Star(
+                (float)starRng.NextDouble(),
+                (float)starRng.NextDouble(),
+                1f + (float)starRng.NextDouble() * 1.4f,
+                new Color(brightness, brightness, MathF.Min(1f, brightness + 0.08f)));
+        }
+    }
+
+    public void ClearExplosion()
+    {
+        _crashBody = null;
+        _crashLocalOffset = Vector2.Zero;
+        _explosionParticles.Clear();
+        _rcsPuffs.Clear();
+        _rcsSpawnTimer = 0f;
+        _explosionRingRadius = 0f;
+        _explosionRingAlpha = 0f;
+    }
+
+    public void UpdateRcsPuffs(float dt, ShipController ship, int turnSign)
+    {
+        for (int i = _rcsPuffs.Count - 1; i >= 0; i--)
+        {
+            var puff = _rcsPuffs[i];
+            puff.Life -= dt;
+            if (puff.Life <= 0f)
+            {
+                _rcsPuffs.RemoveAt(i);
+                continue;
+            }
+
+            puff.OffsetFromShip += puff.RelativeVelocity * dt;
+            puff.RelativeVelocity *= MathF.Exp(-1.8f * dt);
+            _rcsPuffs[i] = puff;
+        }
+
+        if (turnSign == 0 || ship.LandedBody != null || ship.IsThrusting)
+        {
+            _rcsSpawnTimer = 0f;
+            return;
+        }
+
+        _rcsSpawnTimer -= dt;
+        if (_rcsSpawnTimer > 0f)
+            return;
+
+        _rcsSpawnTimer = 0.024f;
+        Vector2 forward = new(MathF.Sin(ship.Rotation), -MathF.Cos(ship.Rotation));
+        Vector2 right = new(MathF.Cos(ship.Rotation), MathF.Sin(ship.Rotation));
+        // Turning left (-1) fires the nose thruster to the right (+right); turning right (+1) fires to the left (-right).
+        Vector2 puffDir = turnSign < 0 ? right : -right;
+        Vector2 nosePos = forward * (SimConstants.ShipWorldHeight * 0.36f) + puffDir * 1.4f;
+
+        for (int i = 0; i < 2; i++)
+        {
+            float spread = ((float)_rng.NextDouble() - 0.5f) * 0.24f;
+            float cos = MathF.Cos(spread);
+            float sin = MathF.Sin(spread);
+            Vector2 dir = new(puffDir.X * cos - puffDir.Y * sin, puffDir.X * sin + puffDir.Y * cos);
+            float speed = 38f + (float)_rng.NextDouble() * 24f;
+
+            _rcsPuffs.Add(new RcsPuff
+            {
+                OffsetFromShip = nosePos,
+                RelativeVelocity = dir * speed,
+                Life = 0.5f,
+                MaxLife = 0.5f,
+                StartRadius = 0.75f + (float)_rng.NextDouble() * 0.45f
+            });
+        }
+    }
+
+    public void DrawRcsPuffs(SpriteBatch spriteBatch, Texture2D puffTexture, ShipController ship)
+    {
+        Vector2 origin = new(puffTexture.Width * 0.5f, puffTexture.Height * 0.5f);
+        for (int i = 0; i < _rcsPuffs.Count; i++)
+        {
+            var puff = _rcsPuffs[i];
+            float t = Math.Clamp(puff.Life / puff.MaxLife, 0f, 1f);
+            float alpha = t * t * 0.85f;
+            float worldDiameter = (puff.StartRadius + (1f - t) * 1.8f) * 2f;
+            float scale = worldDiameter / puffTexture.Width;
+            spriteBatch.Draw(
+                puffTexture,
+                ship.Position + puff.OffsetFromShip,
+                null,
+                Color.White * alpha,
+                0f,
+                origin,
+                scale,
+                SpriteEffects.None,
+                0f);
+        }
+    }
+
+    public void TriggerExplosion(CelestialBody body, Vector2 shipPos, Vector2 outwardNormal)
+    {
+        _crashBody = body;
+        _crashLocalOffset = shipPos - body.Position;
+        _explosionParticles.Clear();
+        _explosionRingRadius = 6f;
+        _explosionRingAlpha = 1f;
+
+        float baseAngle = MathF.Atan2(outwardNormal.Y, outwardNormal.X);
+        for (int i = 0; i < 48; i++)
+        {
+            float spread = ((float)_rng.NextDouble() - 0.5f) * MathF.PI * 1.1f;
+            float angle = baseAngle + spread;
+            float speed = 35f + (float)_rng.NextDouble() * 190f;
+            float maxLife = 0.7f + (float)_rng.NextDouble() * 0.9f;
+            float size = 3f + (float)_rng.NextDouble() * 6f;
+
+            Color color = (i % 3) switch
+            {
+                0 => new Color(255, 240, 160),
+                1 => new Color(255, 145, 45),
+                _ => new Color(235, 70, 40)
+            };
+
+            _explosionParticles.Add(new ExplosionParticle
+            {
+                LocalOffset = _crashLocalOffset,
+                Velocity = new Vector2(MathF.Cos(angle), MathF.Sin(angle)) * speed,
+                Color = color,
+                Size = size,
+                Life = maxLife,
+                MaxLife = maxLife
+            });
+        }
+    }
+
+    public void UpdateExplosion(float dt)
+    {
+        if (_explosionRingAlpha > 0f)
+        {
+            _explosionRingRadius += 190f * dt;
+            _explosionRingAlpha = MathF.Max(0f, _explosionRingAlpha - 1.1f * dt);
+        }
+
+        for (int i = _explosionParticles.Count - 1; i >= 0; i--)
+        {
+            var p = _explosionParticles[i];
+            p.Life -= dt;
+            if (p.Life <= 0f)
+            {
+                _explosionParticles.RemoveAt(i);
+                continue;
+            }
+
+            p.LocalOffset += p.Velocity * dt;
+            p.Velocity *= MathF.Exp(-1.6f * dt);
+            _explosionParticles[i] = p;
+        }
+    }
+
+    public void DrawStars(SpriteBatch spriteBatch, Texture2D pixel, Viewport viewport, float alphaScale)
+    {
+        if (alphaScale <= 0.01f)
+            return;
+
+        for (int i = 0; i < _stars.Length; i++)
+        {
+            ref readonly var star = ref _stars[i];
+            spriteBatch.Draw(
+                pixel,
+                new Vector2(star.X * viewport.Width, star.Y * viewport.Height),
+                null,
+                star.Color * alphaScale,
+                0f,
+                Vector2.Zero,
+                star.Size,
+                SpriteEffects.None,
+                0f);
+        }
+    }
+
+    public void DrawExhaustFlame(SpriteBatch spriteBatch, Texture2D puffTexture, ShipController ship, float time)
+    {
+        float flicker = 0.85f + 0.3f * MathF.Sin(time * 55f);
+        Vector2 forward = new(MathF.Sin(ship.Rotation), -MathF.Cos(ship.Rotation));
+        Vector2 nozzle = ship.Position - forward * (ship.BottomOffset - 0.6f);
+        float flameLen = 11f * flicker * MathF.Max(0.4f, ship.ThrustThrottle);
+        Vector2 origin = new(puffTexture.Width * 0.5f, puffTexture.Height * 0.5f);
+
+        const int outerSteps = 10;
+        for (int i = 0; i < outerSteps; i++)
+        {
+            float t = i / (float)(outerSteps - 1);
+            Vector2 pos = nozzle - forward * (flameLen * t);
+            float diameter = MathHelper.Lerp(5.4f, 1.4f, t);
+            float alpha = MathHelper.Lerp(0.95f, 0.2f, t);
+            Color outerColor = Color.Lerp(new Color(255, 195, 75), new Color(255, 105, 20), t) * alpha;
+            spriteBatch.Draw(puffTexture, pos, null, outerColor, 0f, origin, diameter / puffTexture.Width, SpriteEffects.None, 0f);
+        }
+
+        const int coreSteps = 6;
+        float coreLen = flameLen * 0.55f;
+        for (int i = 0; i < coreSteps; i++)
+        {
+            float t = i / (float)(coreSteps - 1);
+            Vector2 pos = nozzle - forward * (coreLen * t);
+            float diameter = MathHelper.Lerp(3.2f, 0.9f, t);
+            float alpha = MathHelper.Lerp(0.95f, 0.35f, t);
+            spriteBatch.Draw(puffTexture, pos, null, new Color(255, 245, 175) * alpha, 0f, origin, diameter / puffTexture.Width, SpriteEffects.None, 0f);
+        }
+    }
+
+    public void DrawReentryFlames(SpriteBatch spriteBatch, Texture2D pixel, ShipController ship, CelestialBody primary, float time)
+    {
+        if (primary.AtmosphereThickness <= 0f)
+            return;
+
+        float altitude = ship.GetAltitude(primary);
+        float density = CelestialBody.GetAtmosphereDensity(primary, altitude);
+        if (density <= 0f)
+            return;
+
+        Vector2 relVel = ship.Velocity - primary.Velocity;
+        float airspeed = relVel.Length();
+        if (airspeed <= SimConstants.ReentryFlameSpeed)
+            return;
+
+        float heat = Math.Clamp((airspeed - SimConstants.ReentryFlameSpeed) / 300f, 0.2f, 1f) *
+                     Math.Clamp(density * 3.5f, 0.25f, 1f);
+        float flicker = 0.85f + 0.25f * MathF.Sin(time * 75f);
+
+        Vector2 velDir = relVel / airspeed;
+        Vector2 perp = new(-velDir.Y, velDir.X);
+        Vector2 bow = ship.Position + velDir * 14.5f;
+        float tailLen = (15.5f + 13f * heat) * flicker;
+
+        Color outerColor = new Color(255, 95, 25) * (0.75f * heat);
+        Color innerColor = new Color(255, 225, 120) * (0.85f * heat);
+
+        for (int side = -1; side <= 1; side += 2)
+        {
+            Vector2 shoulder = ship.Position + velDir * 3.6f + perp * (side * 9.5f);
+            Vector2 tail = shoulder - velDir * tailLen + perp * (side * 3.6f);
+            DrawPrimitives.DrawLine(spriteBatch, pixel, bow, shoulder, outerColor, 4.2f);
+            DrawPrimitives.DrawLine(spriteBatch, pixel, shoulder, tail, outerColor, 3f);
+            DrawPrimitives.DrawLine(spriteBatch, pixel, bow - velDir * 1.2f, shoulder - velDir * 1.2f, innerColor, 1.8f);
+        }
+    }
+
+    public void DrawExplosionParticles(SpriteBatch spriteBatch, Texture2D pixel)
+    {
+        if (_crashBody == null || _explosionParticles.Count == 0)
+            return;
+
+        Vector2 bodyPos = _crashBody.Position;
+        for (int i = 0; i < _explosionParticles.Count; i++)
+        {
+            var p = _explosionParticles[i];
+            float alpha = Math.Clamp(p.Life / p.MaxLife, 0f, 1f);
+            float size = p.Size * (0.5f + 0.5f * alpha);
+            spriteBatch.Draw(
+                pixel,
+                bodyPos + p.LocalOffset,
+                null,
+                p.Color * alpha,
+                0f,
+                new Vector2(0.5f, 0.5f),
+                size,
+                SpriteEffects.None,
+                0f);
+        }
+    }
+
+    public void DrawExplosionRing(SpriteBatch spriteBatch, Texture2D pixel, CameraController camera, Vector2 screenCenter)
+    {
+        if (_crashBody == null || _explosionRingAlpha <= 0.01f)
+            return;
+
+        Vector2 crashScreen = camera.WorldToScreen(CrashWorldPosition, screenCenter);
+        DrawPrimitives.DrawCircleOutline(
+            spriteBatch,
+            pixel,
+            crashScreen,
+            _explosionRingRadius * camera.Zoom,
+            48,
+            new Color(255, 165, 70) * _explosionRingAlpha,
+            2.5f);
+    }
+
+    public static Texture2D CreateRadialGlowTexture(
+        GraphicsDevice graphicsDevice,
+        int size,
+        float innerNorm,
+        Color baseColor,
+        float maxAlpha,
+        float falloff)
+    {
+        var tex = new Texture2D(graphicsDevice, size, size);
+        var pixels = new Color[size * size];
+        float half = size * 0.5f;
+
+        for (int y = 0; y < size; y++)
+        {
+            for (int x = 0; x < size; x++)
+            {
+                float dx = (x + 0.5f - half) / half;
+                float dy = (y + 0.5f - half) / half;
+                float dist = MathF.Sqrt(dx * dx + dy * dy);
+
+                float alpha = 0f;
+                if (dist <= 1f)
+                {
+                    if (dist <= innerNorm)
+                    {
+                        alpha = maxAlpha;
+                    }
+                    else
+                    {
+                        float t = (dist - innerNorm) / (1f - innerNorm);
+                        alpha = maxAlpha * MathF.Pow(1f - t, falloff);
+                    }
+                }
+
+                pixels[y * size + x] = new Color(
+                    (byte)(baseColor.R * alpha),
+                    (byte)(baseColor.G * alpha),
+                    (byte)(baseColor.B * alpha),
+                    (byte)(255 * alpha));
+            }
+        }
+
+        tex.SetData(pixels);
+        return tex;
+    }
+
+    private readonly record struct Star(float X, float Y, float Size, Color Color);
+
+    private struct ExplosionParticle
+    {
+        public Vector2 LocalOffset;
+        public Vector2 Velocity;
+        public Color Color;
+        public float Size;
+        public float Life;
+        public float MaxLife;
+    }
+
+    private struct RcsPuff
+    {
+        public Vector2 OffsetFromShip;
+        public Vector2 RelativeVelocity;
+        public float Life;
+        public float MaxLife;
+        public float StartRadius;
+    }
+}
