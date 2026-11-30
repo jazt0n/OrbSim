@@ -267,9 +267,12 @@ internal sealed class HudRenderer
             DrawOffscreenShipIndicator(spriteBatch, pixel, font, camera, ship.Position, screenCenter, viewport);
     }
 
+    private static int GetGaugeWidth(Viewport viewport) =>
+        (int)(Math.Min(680, Math.Max(340, viewport.Width / 2 - 20)) * 0.85f);
+
     private static void DrawFuelGauge(SpriteBatch spriteBatch, Texture2D pixel, SpriteFont font, Viewport viewport, ShipController ship)
     {
-        int barWidth = Math.Min(680, Math.Max(340, viewport.Width / 2 - 20));
+        int barWidth = GetGaugeWidth(viewport);
         const int barHeight = 48;
         int x = viewport.Width - barWidth - 20;
         int y = 52;
@@ -298,7 +301,7 @@ internal sealed class HudRenderer
 
     private static void DrawHeatGauge(SpriteBatch spriteBatch, Texture2D pixel, SpriteFont font, Viewport viewport, ShipController ship)
     {
-        int barWidth = Math.Min(680, Math.Max(340, viewport.Width / 2 - 20));
+        int barWidth = GetGaugeWidth(viewport);
         const int barHeight = 48;
         int x = viewport.Width - barWidth - 20;
         int y = 148;
