@@ -167,7 +167,8 @@ internal class CelestialBody
             return 0f;
 
         float t = Math.Clamp(altitude / body.AtmosphereThickness, 0f, 1f);
-        return body.AtmosphereDensityScale * MathF.Exp(-3.5f * t) * (1f - t);
+        float lowAltBoost = 1f + 1.5f * (1f - t) * (1f - t);
+        return body.AtmosphereDensityScale * lowAltBoost * MathF.Exp(-3.5f * t) * (1f - t);
     }
 
     public static Color SampleSurfaceColor(CelestialBody body, CelestialBody earth, Vector2 outwardNormal)

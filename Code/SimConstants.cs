@@ -32,7 +32,7 @@ internal readonly record struct Vec2d(double X, double Y)
 internal static class SimConstants
 {
     public const float EarthRadius = 4000f;
-    public const float AtmosphereThickness = 600f;
+    public const float AtmosphereThickness = 600f * 1.2f;
     public const float AtmosphereRadius = EarthRadius + AtmosphereThickness;
     public const float EarthGroundFadeAltitude = 160f;
 
@@ -42,7 +42,7 @@ internal static class SimConstants
 
     public const float MarsRadius = EarthRadius * 0.55f;
     public const float MarsOrbitRadius = 165000f;
-    public const float MarsAtmosphereThickness = 360f;
+    public const float MarsAtmosphereThickness = 360f * 1.2f;
     public const float MarsAtmosphereRadius = MarsRadius + MarsAtmosphereThickness;
     public const float MarsAtmosphereDensityScale = 0.30f;
     public const float MarsGroundFadeAltitude = 120f;
@@ -52,14 +52,14 @@ internal static class SimConstants
 
     public const float VenusRadius = EarthRadius * 0.95f;
     public const float VenusOrbitRadius = 46000f;
-    public const float VenusAtmosphereThickness = 950f;
+    public const float VenusAtmosphereThickness = 950f * 1.2f;
     public const float VenusAtmosphereRadius = VenusRadius + VenusAtmosphereThickness;
     public const float VenusAtmosphereDensityScale = 2.2f;
     public const float VenusGroundFadeAltitude = 160f;
 
     public const float JupiterRadius = EarthRadius * 1.85f;
     public const float JupiterOrbitRadius = 290000f;
-    public const float JupiterAtmosphereThickness = 1400f;
+    public const float JupiterAtmosphereThickness = 1400f * 1.2f;
     public const float JupiterAtmosphereRadius = JupiterRadius + JupiterAtmosphereThickness;
     public const float JupiterAtmosphereDensityScale = 2.8f;
     public const float JupiterMaxSoi = 85000f;
@@ -84,8 +84,8 @@ internal static class SimConstants
     public const float SunGroundFadeAltitude = 500f;
     public const float EarthOrbitRadius = 100000f;
 
-    // Gravitational parameters (Earth surface g = 120 m/s^2; Sun kept at base scale)
-    private const double GmEarthBase = 60.0 * EarthRadius * EarthRadius;
+    // Gravitational parameters (all bodies scaled by 0.85; Earth surface g = 102 m/s^2)
+    private const double GmEarthBase = 60.0 * EarthRadius * EarthRadius * 0.85;
     public const double GmEarth = GmEarthBase * 2.0;
     public const double GmMoon = GmEarth * 0.015;
     public const double GmMars = GmEarth * 0.20;
@@ -115,7 +115,7 @@ internal static class SimConstants
     public const float MaxAtmoHeatRate = 110f;
 
     public const float DragThresholdSpeed = 120f;
-    public const float AtmoDragCoeff = 0.0018f * 2f;
+    public const float AtmoDragCoeff = 0.0018f * 2f * 2f;
 
     public const float LandedZoom = 3.2f * 1.5f;
     public const float CloseShipZoom = 2.6f * 2f;

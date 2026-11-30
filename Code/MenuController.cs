@@ -423,7 +423,9 @@ internal sealed class MenuController
 
         if (IsShowingControls)
         {
-            spriteBatch.DrawString(font, "CONTROLS", new Vector2(panel.X + 48, panel.Y + 36), new Color(140, 225, 255), 0f, Vector2.Zero, 1.6f, SpriteEffects.None, 0f);
+            const float controlsTitleScale = 1.6f;
+            Vector2 controlsTitleSize = font.MeasureString("CONTROLS") * controlsTitleScale;
+            spriteBatch.DrawString(font, "CONTROLS", new Vector2(panel.X + (panel.Width - controlsTitleSize.X) * 0.5f, panel.Y + 36), new Color(140, 225, 255), 0f, Vector2.Zero, controlsTitleScale, SpriteEffects.None, 0f);
             const float rowScale = 1.25f;
             for (int i = 0; i < ControlEntries.Length; i++)
             {
@@ -437,7 +439,10 @@ internal sealed class MenuController
             Rectangle backRect = GetPauseControlsBackRect(panel);
             spriteBatch.Draw(pixel, backRect, new Color(55, 130, 210) * 0.45f);
             DrawPrimitives.DrawRectOutline(spriteBatch, pixel, backRect, new Color(110, 225, 255) * 0.85f, 2f);
-            spriteBatch.DrawString(font, "Back [ENTER / ESC]", new Vector2(backRect.X + 24, backRect.Y + 12), Color.White, 0f, Vector2.Zero, 1.36f, SpriteEffects.None, 0f);
+            const float backScale = 1.36f;
+            Vector2 backSize = font.MeasureString("BACK") * backScale;
+            Vector2 backPos = new(backRect.X + (backRect.Width - backSize.X) * 0.5f, backRect.Y + (backRect.Height - backSize.Y) * 0.5f);
+            spriteBatch.DrawString(font, "BACK", backPos, Color.White, 0f, Vector2.Zero, backScale, SpriteEffects.None, 0f);
             return;
         }
 
