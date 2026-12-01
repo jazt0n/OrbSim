@@ -459,6 +459,19 @@ internal sealed class MenuController
             SpriteEffects.None,
             0f);
 
+        const string version = "v1.1";
+        Vector2 versionSize = font.MeasureString(version) * creditScale;
+        spriteBatch.DrawString(
+            font,
+            version,
+            new Vector2(viewport.Width - versionSize.X - 48, viewport.Height - versionSize.Y - 24),
+            Color.White,
+            0f,
+            Vector2.Zero,
+            creditScale,
+            SpriteEffects.None,
+            0f);
+
         spriteBatch.End();
     }
 
