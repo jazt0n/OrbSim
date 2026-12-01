@@ -426,6 +426,7 @@ public class OrbSim : Game
             _rcsCounterTimer = 0f;
         }
         _effects.UpdateRcsPuffs(camDt, _ship, rcsTurnSign);
+        _effects.UpdateSolarFlares(camDt);
         _ship.StepPhysics(
             physicsDt,
             _world,
@@ -550,6 +551,8 @@ public class OrbSim : Game
             (SimConstants.SunCoronaRadius * 2f) / _sunCoronaTexture.Width,
             SpriteEffects.None,
             0f);
+
+        _effects.DrawSolarEffects(_spriteBatch, _rcsPuffTexture, _world.Sun, (float)gameTime.TotalGameTime.TotalSeconds);
 
         _spriteBatch.Draw(
             _atmosphereTexture,

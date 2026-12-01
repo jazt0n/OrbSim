@@ -102,7 +102,7 @@ internal static class SimConstants
     public const float ShipWorldHeight = 44f * 0.6f * 0.5f;
     public const float ShipThrust = 160f * 0.90f;
     public const float ShipTurnSpeed = 2.6f;
-    public const float MaxFuel = 200f * 0.90f * 0.85f * 0.90f;
+    public const float MaxFuel = 200f * 0.90f * 0.85f * 0.90f * 0.90f;
     public const float FuelBurnRate = 2.4f;
     public const float CrashImpactSpeed = 80f;
     public const float ReentryFlameSpeed = 400f;

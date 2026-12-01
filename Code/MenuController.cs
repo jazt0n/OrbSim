@@ -173,7 +173,7 @@ internal sealed class MenuController
         {
             FadeAlpha = 1f;
             FullscreenNoticeAlpha = 1f;
-            _fullscreenNoticeTimer = 2.0f;
+            _fullscreenNoticeTimer = 1.0f;
             ScreenState = GameScreenState.ShowingFullscreenNotice;
             return true;
         }
