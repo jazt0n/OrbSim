@@ -503,8 +503,16 @@ public class OrbSim : Game
             const float noticeScale = 1.35f;
             Vector2 noticeSize = _hudFont.MeasureString(notice) * noticeScale;
             Vector2 noticePos = new((viewport.Width - noticeSize.X) * 0.5f, (viewport.Height - noticeSize.Y) * 0.5f);
+
+            const string subNotice = "Confused about something? Open the Encyclopedia for some hard-hitting facts which might help... probably";
+            const float subNoticeScale = noticeScale * 0.66f;
+            Vector2 subNoticeSize = _hudFont.MeasureString(subNotice) * subNoticeScale;
+            Vector2 subNoticePos = new((viewport.Width - subNoticeSize.X) * 0.5f, noticePos.Y + noticeSize.Y + 14f);
+
             _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-            _spriteBatch.DrawString(_hudFont, notice, noticePos, Color.White * _menu.FullscreenNoticeAlpha, 0f, Vector2.Zero, noticeScale, SpriteEffects.None, 0f);
+            Color noticeColor = Color.White * _menu.FullscreenNoticeAlpha;
+            _spriteBatch.DrawString(_hudFont, notice, noticePos, noticeColor, 0f, Vector2.Zero, noticeScale, SpriteEffects.None, 0f);
+            _spriteBatch.DrawString(_hudFont, subNotice, subNoticePos, noticeColor, 0f, Vector2.Zero, subNoticeScale, SpriteEffects.None, 0f);
             _spriteBatch.End();
             base.Draw(gameTime);
             return;
