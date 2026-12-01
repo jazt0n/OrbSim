@@ -102,7 +102,7 @@ internal static class SimConstants
     public const double GmGanymede = GmEarth * 0.030;
     public const double GmCallisto = GmEarth * 0.022;
     public const double GmPluto = GmEarth * 0.004;
-    public const double GmMystery = GmJupiter;
+    public const double GmMystery = GmJupiter * 2.0;
     public const double GmSun = GmEarthBase * 10.0;
 
     public const float ShipWorldHeight = 13.2f;

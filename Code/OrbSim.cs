@@ -37,8 +37,12 @@ public class OrbSim : Game
     private float _soiBannerTimer;
     private float _mHoldTime;
     private bool _mHoldTriggered;
+    private int _rcsBurstSign;
+    private float _rcsBurstTimer;
     private int _rcsCounterSign;
     private float _rcsCounterTimer;
+    private int _manualTurnSign;
+    private int _prevTurnSign;
     private bool _wasHeatThreshold;
     private int _windowedWidth = 1600;
     private int _windowedHeight = 900;
@@ -132,8 +136,12 @@ public class OrbSim : Game
         _soiBannerTimer = 0f;
         _mHoldTime = 0f;
         _mHoldTriggered = false;
+        _rcsBurstSign = 0;
+        _rcsBurstTimer = 0f;
         _rcsCounterSign = 0;
         _rcsCounterTimer = 0f;
+        _manualTurnSign = 0;
+        _prevTurnSign = 0;
         _wasHeatThreshold = false;
         _menu.ResetForGameplay();
         _orbitPredictor.Update(_ship, _world);
@@ -217,9 +225,8 @@ public class OrbSim : Game
             return;
         }
 
-        float prevRotation = _ship.Rotation;
         HandleGameplayInput(keyboard, mouse, dt);
-        StepSimulation(dt * _timeWarp, dt, prevRotation);
+        StepSimulation(dt * _timeWarp, dt);
         FinishUpdate(keyboard, mouse, gameTime);
     }
 
@@ -297,6 +304,7 @@ public class OrbSim : Game
 
         bool canRotate = _ship.CanRotate(_world.Bodies, _world.Sun);
         bool manualTurn = canRotate && (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.D));
+        _manualTurnSign = 0;
         bool manualThrust = keyboard.IsKeyDown(Keys.Space);
         if (manualTurn)
             _ship.AttitudeHold = AttitudeHoldMode.None;
@@ -308,28 +316,13 @@ public class OrbSim : Game
             if (keyboard.IsKeyDown(Keys.A))
             {
                 _ship.Rotation -= SimConstants.ShipTurnSpeed * dt;
-                _rcsCounterTimer = 0f;
+                _manualTurnSign -= 1;
             }
             if (keyboard.IsKeyDown(Keys.D))
             {
                 _ship.Rotation += SimConstants.ShipTurnSpeed * dt;
-                _rcsCounterTimer = 0f;
+                _manualTurnSign += 1;
             }
-
-            if (!keyboard.IsKeyDown(Keys.A) && _prevKeyboard.IsKeyDown(Keys.A))
-            {
-                _rcsCounterSign = 1;
-                _rcsCounterTimer = 0.1f;
-            }
-            else if (!keyboard.IsKeyDown(Keys.D) && _prevKeyboard.IsKeyDown(Keys.D))
-            {
-                _rcsCounterSign = -1;
-                _rcsCounterTimer = 0.1f;
-            }
-        }
-        else
-        {
-            _rcsCounterTimer = 0f;
         }
 
         if (_ship.IsAutoCircularizing)
@@ -402,7 +395,7 @@ public class OrbSim : Game
         }
     }
 
-    private void StepSimulation(float physicsDt, float? realDt = null, float? prevShipRotation = null)
+    private void StepSimulation(float physicsDt, float? realDt = null)
     {
         float camDt = realDt ?? physicsDt;
         if (!_ship.IsAutoCircularizing)
@@ -411,14 +404,30 @@ public class OrbSim : Game
         int rcsTurnSign = 0;
         if (!_ship.IsThrusting && _ship.LandedBody == null)
         {
-            if (prevShipRotation.HasValue)
+            int activeTurnSign = _manualTurnSign != 0 ? _manualTurnSign : _ship.AutopilotTurnSign;
+            if (activeTurnSign != _prevTurnSign)
             {
-                float rotDelta = SimConstants.WrapAngle(_ship.Rotation - prevShipRotation.Value);
-                if (MathF.Abs(rotDelta) > 1e-4f)
-                    rcsTurnSign = MathF.Sign(rotDelta);
+                if (activeTurnSign != 0)
+                {
+                    _rcsBurstSign = activeTurnSign;
+                    _rcsBurstTimer = 0.2f;
+                    _rcsCounterTimer = 0f;
+                }
+                else
+                {
+                    _rcsBurstTimer = 0f;
+                    _rcsCounterSign = -_prevTurnSign;
+                    _rcsCounterTimer = 0.2f;
+                }
+                _prevTurnSign = activeTurnSign;
             }
 
-            if (rcsTurnSign == 0 && _rcsCounterTimer > 0f)
+            if (_rcsBurstTimer > 0f)
+            {
+                rcsTurnSign = _rcsBurstSign;
+                _rcsBurstTimer = MathF.Max(0f, _rcsBurstTimer - camDt);
+            }
+            else if (_rcsCounterTimer > 0f)
             {
                 rcsTurnSign = _rcsCounterSign;
                 _rcsCounterTimer = MathF.Max(0f, _rcsCounterTimer - camDt);
@@ -426,7 +435,9 @@ public class OrbSim : Game
         }
         else
         {
+            _rcsBurstTimer = 0f;
             _rcsCounterTimer = 0f;
+            _prevTurnSign = 0;
         }
         _effects.UpdateRcsPuffs(camDt, _ship, rcsTurnSign);
         _effects.UpdateSolarFlares(camDt);

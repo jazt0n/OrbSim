@@ -29,7 +29,7 @@ internal sealed class HudRenderer
         string viewLabel = camera.Mode switch
         {
             CameraMode.SolarMap => "SOLAR SYSTEM VIEW",
-            CameraMode.PlanetaryMap => $"{primary.Name.ToUpperInvariant()} SYSTEM VIEW",
+            CameraMode.PlanetaryMap => primary == world.Sun ? "INTERPLANETARY COAST VIEW" : $"{primary.Name.ToUpperInvariant()} SYSTEM VIEW",
             CameraMode.CloseShip => "SHIP ZOOM",
             _ => "FLIGHT CAM"
         };
