@@ -72,7 +72,7 @@ internal sealed class EncyclopediaMenu
                 "Prograde / Retrograde",
                 "In orbital mechanics, prograde is the direction that an object's velocity will take it in the future, and retrograde is in the opposite direction of prograde. A spacecraft in orbit, when pointing prograde and firing its engine, will raise the height of its orbit on the opposite side. Firing while pointing retrograde will lower its orbit on the opposite side. A ship in Low Earth Orbit (LEO), firing pointing retrograde long enough, will lower its orbit sufficiently to intercept the atmosphere and re-enter. This is why throwing a baseball from the ISS directly at Earth, even with considerable force, will not cause it to return, because it is not being sufficiently decelerated in the right direction."),
             new Entry(
-                "Sphere of Influence (SOI)",
+                "the Sphere of Influence (SOI)",
                 "The Sphere of Influence of an astronomical body is the radius in which another object's trajectory is noticeably altered by its gravity. As the ship gets closer to the gravity well of an object, the effect of its gravity on its trajectory is inversely proportional to the square of its distance from the object. However, the higher a ship's velocity is, the less the gravity well affects it. When a ship enters another SOI in OrbSim, timewarp is automatically switched off so that it doesn't immediately fly past its destination."),
             new Entry(
                 "Escape Velocity",
@@ -90,14 +90,14 @@ internal sealed class EncyclopediaMenu
                 "Sun",
                 "A great big ball of fire at the center of the universe. Actually, it's not made of fire, or at the center of the universe. Consider keeping your distance; getting rid of heat is very difficult in space and the sun is very good at giving it off."),
             new Entry(
+                "Venus",
+                "The closest planet in similarity to Earth in the Solar System. Despite being named after the Roman Goddess of Love, this planet hates you, personally. A thick atmosphere, close proximity to the Sun, and off-putting appearance veils a world of crushing pressure, acid rain, and complete incompatibility with life (at least on the surface). Though it is believed to have once been extremely similar to Earth in atmospheric pressure and composition, a runaway greenhouse effect has left it as a monstrous shadow of its former self."),
+            new Entry(
                 "Earth",
                 "Home sweet home, and definitely the greatest planet in the universe (no bias)."),
             new Entry(
                 "Moon",
                 "Earth's only natural satellite (usually); the Moon is very shiny, dusty, and loves water. A mission to land on the moon should be the first objective of any properly ambitious space program."),
-            new Entry(
-                "Venus",
-                "The closest planet in similarity to Earth in the Solar System. Despite being named after the Roman Goddess of Love, this planet hates you, personally. A thick atmosphere, close proximity to the Sun, and off-putting appearance veils a world of crushing pressure, acid rain, and complete incompatibility with life (at least on the surface). Though it is believed to have once been extremely similar to Earth in atmospheric pressure and composition, a runaway greenhouse effect has left it as a monstrous shadow of its former self."),
             new Entry(
                 "Mars",
                 "The shoo-in destination for interplanetary scientific curiosity, Mars is a wonderful destination for an interplanetary mission. A thin atmosphere hovers above its small stature, being only half the size of Earth. The largest canyon in the solar system, Valles Marineris, and the largest mountain, Olympus Mons, are both found here. It is orbited by two asteroidal moons named Phobos and Deimos (the former of which is not included in OrbSim)."),
