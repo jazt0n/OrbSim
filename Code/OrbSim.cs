@@ -35,6 +35,8 @@ public class OrbSim : Game
     private CelestialBody _lastPrimaryBody;
     private string _soiBannerText = string.Empty;
     private float _soiBannerTimer;
+    private bool _mysterySignalTriggered;
+    private float _mysteryBannerTimer;
     private float _mHoldTime;
     private bool _mHoldTriggered;
     private int _rcsBurstSign;
@@ -134,6 +136,8 @@ public class OrbSim : Game
         _lastPrimaryBody = _world.Earth;
         _soiBannerText = string.Empty;
         _soiBannerTimer = 0f;
+        _mysterySignalTriggered = false;
+        _mysteryBannerTimer = 0f;
         _mHoldTime = 0f;
         _mHoldTriggered = false;
         _rcsBurstSign = 0;
@@ -483,13 +487,16 @@ public class OrbSim : Game
         _camera.Update(camDt, GraphicsDevice.Viewport, _ship, _world);
         if (_soiBannerTimer > 0f)
             _soiBannerTimer = MathF.Max(0f, _soiBannerTimer - camDt);
+        if (_mysteryBannerTimer > 0f)
+            _mysteryBannerTimer = MathF.Max(0f, _mysteryBannerTimer - camDt);
 
         if (!_menu.IsGameOver)
         {
             var currentPrimary = _ship.GetFocusBody(_world.Bodies, _world.Sun);
             if (_lastPrimaryBody != null && currentPrimary != _lastPrimaryBody)
             {
-                bool enteredDeeperSoi = currentPrimary.OrbitParent == _lastPrimaryBody;
+                bool enteredDeeperSoi = currentPrimary.OrbitParent == _lastPrimaryBody ||
+                                       (_lastPrimaryBody == _world.Sun && currentPrimary == _world.Mystery);
                 if (enteredDeeperSoi)
                 {
                     _timeWarp = 1;
@@ -500,6 +507,15 @@ public class OrbSim : Game
                 }
             }
             _lastPrimaryBody = currentPrimary;
+
+            if (!_mysterySignalTriggered &&
+                currentPrimary == _world.Mystery &&
+                _ship.LandedBody == null &&
+                OrbitPredictor.ComputeTelemetry(_ship, _world.Mystery).IsStableOrbit)
+            {
+                _mysterySignalTriggered = true;
+                _mysteryBannerTimer = 12.0f;
+            }
 
             _orbitPredictor.Update(_ship, _world, camDt);
         }
@@ -680,7 +696,7 @@ public class OrbSim : Game
 
         // 6. HUD and menus
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-        _hud.Draw(_spriteBatch, _pixel, _hudFont, viewport, _ship, _world, _camera, _timeWarp, _missionElapsedSeconds, _orbitPredictor.EncounterBody, _soiBannerText, _soiBannerTimer);
+        _hud.Draw(_spriteBatch, _pixel, _hudFont, viewport, _ship, _world, _camera, _timeWarp, _missionElapsedSeconds, _orbitPredictor.EncounterBody, _soiBannerText, _soiBannerTimer, _mysteryBannerTimer);
 
         if (_camera.IsMapMode && _mHoldTime > 0.12f && !_mHoldTriggered)
         {

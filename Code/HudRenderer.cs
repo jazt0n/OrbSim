@@ -21,7 +21,8 @@ internal sealed class HudRenderer
         double missionElapsedSeconds,
         CelestialBody encounterBody = null,
         string soiBannerText = null,
-        float soiBannerTimer = 0f)
+        float soiBannerTimer = 0f,
+        float mysteryBannerTimer = 0f)
     {
         var primary = ship.GetFocusBody(world.Bodies, world.Sun);
         var telemetry = OrbitPredictor.ComputeTelemetry(ship, primary);
@@ -143,6 +144,33 @@ internal sealed class HudRenderer
                 new Color(38, 14, 12),
                 new Color(255, 110, 65),
                 new Color(255, 195, 120));
+        }
+
+        if (mysteryBannerTimer > 0f)
+        {
+            float elapsed = 12.0f - mysteryBannerTimer;
+            int stage = elapsed < 3.0f ? 0 : elapsed < 6.0f ? 1 : 2;
+            string mysteryText = stage switch
+            {
+                0 => "Anomalous Radio Signal Detected...",
+                1 => "Message Translated...",
+                _ => "Message Reads: \"This is not a place of honor.\""
+            };
+            float stageDuration = stage < 2 ? 3.0f : 6.0f;
+            float localElapsed = elapsed - stage * 3.0f;
+            float localRemaining = stageDuration - localElapsed;
+            float alpha = Math.Clamp(MathF.Min(localElapsed / 0.25f, localRemaining / 0.35f), 0f, 1f);
+            DrawCenteredBanner(
+                spriteBatch,
+                pixel,
+                font,
+                viewport,
+                viewport.Height - 125,
+                mysteryText,
+                new Color(22, 14, 34),
+                new Color(210, 145, 255),
+                new Color(235, 200, 255),
+                alpha);
         }
 
         if (ShowBottomControlsHint)

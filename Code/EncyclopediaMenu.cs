@@ -124,7 +124,7 @@ internal sealed class EncyclopediaMenu
                 "Because of the tyranny of the International Astronomical Union, referring to Pluto as a planet is technically incorrect, but in all of our hearts it will forever remain true. Well, since it's classed a 'Dwarf Planet' it still kind of is one, but it really just isn't the same. After its incredible distance, lack of sunlight, and minuscule number of visitors (just New Horizons in 2015), that was sort of all it had left. Due to the aforementioned distance, making it all the way to Pluto is an unenviable task."),
             new Entry(
                 "?",
-                "Wait, wait is this doing here?"),
+                "Wait, what is this?"),
         ]),
         new Section("Behind the Screens",
         [
