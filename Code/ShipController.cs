@@ -487,11 +487,11 @@ internal sealed class ShipController
         Vec2d relPos = PositionD - world.Sun.PositionD;
         Vec2d relVel = VelocityD - world.Sun.VelocityD;
         double r = relPos.Length();
-        if (r <= SimConstants.PlutoOrbitRadius * 2.3 || Vec2d.Dot(relPos, relVel) <= 0.0)
+        if (r <= SimConstants.PlutoOrbitRadius * 4.6 || Vec2d.Dot(relPos, relVel) <= 0.0)
             return false;
 
         double solarEnergy = 0.5 * relVel.LengthSquared() - SimConstants.GmSun / r;
-        if (solarEnergy >= 0.0 || r > SimConstants.PlutoOrbitRadius * 3.2)
+        if (solarEnergy >= 0.0 || r > SimConstants.PlutoOrbitRadius * 6.4)
         {
             onEjected("EJECTED FROM SOLAR SYSTEM");
             return true;

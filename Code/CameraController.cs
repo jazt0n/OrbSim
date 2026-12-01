@@ -119,7 +119,7 @@ internal sealed class CameraController
                 break;
 
             case CameraMode.CloseShip:
-                targetZoom = Math.Max(SimConstants.CloseShipZoom, ComputeFlightZoom(ship, world) * 1.2f);
+                targetZoom = Math.Max(SimConstants.CloseShipZoom, ComputeFlightZoom(ship, world) * 1.4f);
                 break;
 
             default:
