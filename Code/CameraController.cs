@@ -18,6 +18,7 @@ internal sealed class CameraController
     private CelestialBody _planetaryFocusBody;
     private float _mapZoomMultiplier = 1f;
     private float _uprightRotation;
+    private float _rotationTransitionOffset;
     private bool _wasLanded = true;
     private bool _wasStableOrbit;
 
@@ -38,6 +39,7 @@ internal sealed class CameraController
         _mapZoomMultiplier = 1f;
         IsUprightView = true;
         _uprightRotation = -shipRotation;
+        _rotationTransitionOffset = 0f;
         Rotation = _uprightRotation;
         _wasLanded = true;
         _wasStableOrbit = false;
@@ -52,9 +54,17 @@ internal sealed class CameraController
         if (Mode == newMode)
             return;
 
+        bool wasMapMode = IsMapMode;
         Mode = newMode;
         _mapZoomMultiplier = 1f;
         _transitionOffset = Position - GetTargetPosition(newMode, ship, world);
+        if (wasMapMode != IsMapMode)
+        {
+            if (!IsMapMode && IsUprightView)
+                _uprightRotation = ComputeUprightRotation(ship, ship.GetFocusBody(world.Bodies, world.Sun));
+            float nextTargetRot = (!IsMapMode && IsUprightView) ? _uprightRotation : 0f;
+            _rotationTransitionOffset = SimConstants.WrapAngle(Rotation - nextTargetRot);
+        }
     }
 
     public void ToggleOrientationView(ShipController ship, SolarSystemSetup world)
@@ -64,6 +74,12 @@ internal sealed class CameraController
         {
             var focusPrimary = ship.GetFocusBody(world.Bodies, world.Sun);
             _uprightRotation = ComputeUprightRotation(ship, focusPrimary);
+        }
+
+        if (!IsMapMode)
+        {
+            float nextTargetRot = IsUprightView ? _uprightRotation : 0f;
+            _rotationTransitionOffset = SimConstants.WrapAngle(Rotation - nextTargetRot);
         }
 
         OrientationBannerText = IsUprightView ? "UPRIGHT VIEW" : "ABSOLUTE VIEW";
@@ -144,15 +160,20 @@ internal sealed class CameraController
         _wasLanded = isLanded;
         _wasStableOrbit = isStableOrbit;
 
+        if (IsUprightView)
+            _uprightRotation = ComputeUprightRotation(ship, focusPrimary);
+
         if (nextUpright != IsUprightView)
         {
             IsUprightView = nextUpright;
+            if (!IsMapMode)
+            {
+                float nextTargetRot = IsUprightView ? _uprightRotation : 0f;
+                _rotationTransitionOffset = SimConstants.WrapAngle(Rotation - nextTargetRot);
+            }
             OrientationBannerText = IsUprightView ? "UPRIGHT VIEW" : "ABSOLUTE VIEW";
             OrientationBannerTimer = 2.0f;
         }
-
-        if (IsUprightView)
-            _uprightRotation = ComputeUprightRotation(ship, focusPrimary);
 
         float blend = 1f - MathF.Exp(-SimConstants.CameraSmoothRate * dt);
         _transitionOffset *= 1f - blend;
@@ -160,11 +181,10 @@ internal sealed class CameraController
         Zoom = MathHelper.Lerp(Zoom, targetZoom, blend);
 
         float targetRotation = (!IsMapMode && IsUprightView) ? _uprightRotation : 0f;
-        float rotDiff = SimConstants.WrapAngle(targetRotation - Rotation);
-        if (!IsMapMode && IsUprightView && MathF.Abs(rotDiff) < 0.08f)
-            Rotation = targetRotation;
-        else
-            Rotation = SimConstants.WrapAngle(Rotation + rotDiff * blend);
+        _rotationTransitionOffset *= 1f - blend;
+        if (MathF.Abs(_rotationTransitionOffset) < 0.002f)
+            _rotationTransitionOffset = 0f;
+        Rotation = SimConstants.WrapAngle(targetRotation + _rotationTransitionOffset);
     }
 
     private static float ComputeFlightZoom(ShipController ship, SolarSystemSetup world)
