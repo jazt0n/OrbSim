@@ -16,7 +16,7 @@ internal enum GameScreenState
 internal sealed class MenuController
 {
     private static readonly string[] StartMenuItems = ["Start", "Quit"];
-    private static readonly string[] PauseMenuItems = ["Resume", "Controls", "Return to Main Menu"];
+    private static readonly string[] PauseMenuItems = ["Resume", "Encyclopedia", "Controls", "Return to Main Menu"];
     private static readonly string[] ResetConfirmItems = ["Reset", "Cancel"];
     private static readonly string[] GameOverItems = ["Retry", "Main Menu"];
     private static readonly (string Key, string Action)[] ControlEntries =
@@ -40,11 +40,13 @@ internal sealed class MenuController
     private int _gameOverSelectedIndex;
     private float _startMenuEarthAngle;
     private float _startMenuShipAngle = -0.38f;
+    private readonly EncyclopediaMenu _encyclopedia = new();
 
     public GameScreenState ScreenState { get; private set; } = GameScreenState.StartMenu;
     public float FadeAlpha { get; private set; }
     public bool IsPauseMenuOpen { get; private set; }
     public bool IsShowingControls { get; private set; }
+    public bool IsShowingEncyclopedia { get; private set; }
     public bool IsResetConfirmOpen { get; private set; }
     public bool IsGameOver { get; private set; }
     public string GameOverReason { get; private set; } = string.Empty;
@@ -53,6 +55,8 @@ internal sealed class MenuController
     {
         IsPauseMenuOpen = false;
         IsShowingControls = false;
+        IsShowingEncyclopedia = false;
+        _encyclopedia.Reset();
         IsResetConfirmOpen = false;
         _pauseSelectedIndex = 0;
         _resetConfirmSelectedIndex = 0;
@@ -76,6 +80,8 @@ internal sealed class MenuController
     {
         IsPauseMenuOpen = false;
         IsShowingControls = false;
+        IsShowingEncyclopedia = false;
+        _encyclopedia.Reset();
         IsResetConfirmOpen = false;
         IsGameOver = false;
         GameOverReason = string.Empty;
@@ -93,14 +99,16 @@ internal sealed class MenuController
 
     public void TogglePauseMenu()
     {
-        if (IsPauseMenuOpen && IsShowingControls)
+        if (IsPauseMenuOpen && (IsShowingControls || IsShowingEncyclopedia))
         {
             IsShowingControls = false;
+            IsShowingEncyclopedia = false;
         }
         else
         {
             IsPauseMenuOpen = !IsPauseMenuOpen;
             IsShowingControls = false;
+            IsShowingEncyclopedia = false;
         }
     }
 
@@ -178,6 +186,7 @@ internal sealed class MenuController
 
     public void UpdatePauseMenu(
         Viewport viewport,
+        SpriteFont font,
         KeyboardState keyboard,
         KeyboardState prevKeyboard,
         MouseState mouse,
@@ -185,6 +194,13 @@ internal sealed class MenuController
         Action onExit)
     {
         var layout = GetPauseLayout(viewport);
+
+        if (IsShowingEncyclopedia)
+        {
+            if (_encyclopedia.Update(layout, GetPauseControlsBackRect(layout), font, keyboard, prevKeyboard, mouse, prevMouse))
+                IsShowingEncyclopedia = false;
+            return;
+        }
 
         if (IsShowingControls)
         {
@@ -214,9 +230,13 @@ internal sealed class MenuController
                         IsPauseMenuOpen = false;
                         break;
                     case 1:
-                        IsShowingControls = true;
+                        _encyclopedia.Reset();
+                        IsShowingEncyclopedia = true;
                         break;
                     case 2:
+                        IsShowingControls = true;
+                        break;
+                    case 3:
                         ReturnToStartMenu();
                         break;
                 }
@@ -369,15 +389,15 @@ internal sealed class MenuController
             0f);
 
         const float titleScale = 1.5f;
-        Vector2 titleSize = titleFont.MeasureString("ORBSIM") * titleScale;
+        Vector2 titleSize = titleFont.MeasureString("OrbSim") * titleScale;
         int titleX = Math.Max(40, viewport.Width - (int)titleSize.X - 48);
         const int titleY = 48;
-        spriteBatch.DrawString(titleFont, "ORBSIM", new Vector2(titleX, titleY), new Color(140, 225, 255), 0f, Vector2.Zero, titleScale, SpriteEffects.None, 0f);
+        spriteBatch.DrawString(titleFont, "OrbSim", new Vector2(titleX, titleY), new Color(140, 225, 255), 0f, Vector2.Zero, titleScale, SpriteEffects.None, 0f);
 
         const string subtitle = "2D Spaceflight Simulator";
         const float subtitleScale = 1.45f;
         Vector2 subtitleSize = font.MeasureString(subtitle) * subtitleScale;
-        int subtitleX = Math.Max(40, viewport.Width - (int)subtitleSize.X - 48);
+        int subtitleX = Math.Max(40, titleX + (int)((titleSize.X - subtitleSize.X) * 0.5f));
         int subtitleY = titleY + (int)titleSize.Y + 4;
         spriteBatch.DrawString(font, subtitle, new Vector2(subtitleX, subtitleY), new Color(185, 225, 250) * 0.88f, 0f, Vector2.Zero, subtitleScale, SpriteEffects.None, 0f);
 
@@ -420,6 +440,12 @@ internal sealed class MenuController
         Rectangle panel = GetPauseLayout(viewport);
         spriteBatch.Draw(pixel, panel, new Color(12, 18, 32) * 0.95f);
         DrawPrimitives.DrawRectOutline(spriteBatch, pixel, panel, new Color(110, 200, 255) * 0.7f, 2f);
+
+        if (IsShowingEncyclopedia)
+        {
+            _encyclopedia.Draw(spriteBatch, pixel, font, panel, GetPauseControlsBackRect(panel));
+            return;
+        }
 
         if (IsShowingControls)
         {
@@ -570,7 +596,7 @@ internal sealed class MenuController
         const int buttonGap = 24;
         const int titleY = 48;
         int x = Math.Max(40, viewport.Width - width - 48);
-        int titleBottom = titleY + (int)(titleFont.MeasureString("ORBSIM").Y * 1.5f);
+        int titleBottom = titleY + (int)(titleFont.MeasureString("OrbSim").Y * 1.5f);
         int baseY = titleBottom + buttonGap * 3 + 36;
         int y = baseY + index * (height + buttonGap);
         return new Rectangle(x, y, width, height);
@@ -578,8 +604,8 @@ internal sealed class MenuController
 
     private Rectangle GetPauseLayout(Viewport viewport)
     {
-        int width = IsShowingControls ? 1040 : 840;
-        int height = IsShowingControls ? 780 : 580;
+        int width = (IsShowingControls || IsShowingEncyclopedia) ? 1040 : 840;
+        int height = (IsShowingControls || IsShowingEncyclopedia) ? 780 : 648;
         return new Rectangle((viewport.Width - width) / 2, (viewport.Height - height) / 2, width, height);
     }
 

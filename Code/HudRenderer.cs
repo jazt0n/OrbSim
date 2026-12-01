@@ -268,7 +268,7 @@ internal sealed class HudRenderer
     }
 
     private static int GetGaugeWidth(Viewport viewport) =>
-        (int)(Math.Min(680, Math.Max(340, viewport.Width / 2 - 20)) * 0.85f);
+        (int)(Math.Min(680, Math.Max(340, viewport.Width / 2 - 20)) * 0.85f * 0.90f);
 
     private static void DrawFuelGauge(SpriteBatch spriteBatch, Texture2D pixel, SpriteFont font, Viewport viewport, ShipController ship)
     {

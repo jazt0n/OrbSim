@@ -272,25 +272,26 @@ internal sealed class EffectsManager
         }
     }
 
-    public void DrawExplosionParticles(SpriteBatch spriteBatch, Texture2D pixel)
+    public void DrawExplosionParticles(SpriteBatch spriteBatch, Texture2D puffTexture)
     {
         if (_crashBody == null || _explosionParticles.Count == 0)
             return;
 
         Vector2 bodyPos = _crashBody.Position;
+        Vector2 origin = new(puffTexture.Width * 0.5f, puffTexture.Height * 0.5f);
         for (int i = 0; i < _explosionParticles.Count; i++)
         {
             var p = _explosionParticles[i];
             float alpha = Math.Clamp(p.Life / p.MaxLife, 0f, 1f);
-            float size = p.Size * (0.5f + 0.5f * alpha);
+            float diameter = p.Size * (0.5f + 0.5f * alpha) * 1.6f;
             spriteBatch.Draw(
-                pixel,
+                puffTexture,
                 bodyPos + p.LocalOffset,
                 null,
                 p.Color * alpha,
                 0f,
-                new Vector2(0.5f, 0.5f),
-                size,
+                origin,
+                diameter / puffTexture.Width,
                 SpriteEffects.None,
                 0f);
         }

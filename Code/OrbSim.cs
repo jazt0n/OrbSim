@@ -199,7 +199,7 @@ public class OrbSim : Game
 
         if (_menu.IsPauseMenuOpen)
         {
-            _menu.UpdatePauseMenu(GraphicsDevice.Viewport, keyboard, _prevKeyboard, mouse, _prevMouse, Exit);
+            _menu.UpdatePauseMenu(GraphicsDevice.Viewport, _hudFont, keyboard, _prevKeyboard, mouse, _prevMouse, Exit);
             FinishUpdate(keyboard, mouse, gameTime);
             return;
         }
@@ -626,7 +626,7 @@ public class OrbSim : Game
                 0f);
         }
 
-        _effects.DrawExplosionParticles(_spriteBatch, _pixel);
+        _effects.DrawExplosionParticles(_spriteBatch, _rcsPuffTexture);
         _spriteBatch.End();
 
         // 6. HUD and menus
