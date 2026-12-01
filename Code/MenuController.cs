@@ -33,7 +33,8 @@ internal sealed class MenuController
         ("M", "Toggle Map (Hold 0.5s: Exit Map)"),
         ("UP / DOWN, + / -", "Zoom In / Out (Map View)"),
         ("1 - 5", "Timewarp"),
-        ("R", "Reset to Launchpad")
+        ("R", "Reset to Launchpad"),
+        ("F11", "Toggle Fullscreen")
     ];
 
     private int _startMenuSelectedIndex;
@@ -633,7 +634,7 @@ internal sealed class MenuController
     private Rectangle GetPauseLayout(Viewport viewport)
     {
         int width = (IsShowingControls || IsShowingEncyclopedia) ? 1040 : 840;
-        int height = (IsShowingControls || IsShowingEncyclopedia) ? 780 : 648;
+        int height = IsShowingControls ? 858 : IsShowingEncyclopedia ? 780 : 648;
         return new Rectangle((viewport.Width - width) / 2, (viewport.Height - height) / 2, width, height);
     }
 

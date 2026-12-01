@@ -210,6 +210,7 @@ internal sealed class HudRenderer
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mars.Position, screenCenter), 7f, 24, new Color(225, 110, 90) * 0.75f, 1.2f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Jupiter.Position, screenCenter), 9f, 24, new Color(235, 165, 105) * 0.8f, 1.3f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Pluto.Position, screenCenter), 6f, 20, new Color(185, 155, 165) * 0.75f, 1.1f);
+                DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mystery.Position, screenCenter), 9f, 24, new Color(210, 175, 255) * 0.8f, 1.3f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Moon.Position, screenCenter), 5f, 16, Color.LightGray * 0.7f, 1f);
             }
         }
@@ -224,6 +225,7 @@ internal sealed class HudRenderer
             DrawMapLabel(spriteBatch, font, camera, world.Mars.Position, world.Mars.Radius, 14f, "Mars", new Color(235, 120, 100), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Jupiter.Position, world.Jupiter.Radius, 14f, "Jupiter", new Color(235, 165, 105), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Pluto.Position, world.Pluto.Radius, 12f, "Pluto", new Color(195, 165, 175), screenCenter, viewport);
+            DrawMapLabel(spriteBatch, font, camera, world.Mystery.Position, world.Mystery.Radius, 14f, "?", new Color(210, 175, 255), screenCenter, viewport);
         }
         else
         {
@@ -255,6 +257,8 @@ internal sealed class HudRenderer
                 DrawMapLabel(spriteBatch, font, camera, world.Callisto.Position, world.Callisto.Radius, 10f, "Callisto", Color.LightGray, screenCenter, viewport);
             else if (focus == world.Pluto)
                 DrawMapLabel(spriteBatch, font, camera, world.Pluto.Position, world.Pluto.Radius, 12f, "Pluto", new Color(195, 165, 175), screenCenter, viewport);
+            else if (focus == world.Mystery)
+                DrawMapLabel(spriteBatch, font, camera, world.Mystery.Position, world.Mystery.Radius, 14f, "?", new Color(210, 175, 255), screenCenter, viewport);
         }
 
         DrawMapLabel(spriteBatch, font, camera, world.Earth.Position, world.Earth.Radius, 14f, "Earth", new Color(120, 230, 150), screenCenter, viewport);

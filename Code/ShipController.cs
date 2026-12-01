@@ -493,6 +493,11 @@ internal sealed class ShipController
         double solarEnergy = 0.5 * relVel.LengthSquared() - SimConstants.GmSun / r;
         if (solarEnergy >= 0.0 || r > SimConstants.PlutoOrbitRadius * 6.4)
         {
+            Vec2d toMystery = world.Mystery.PositionD - PositionD;
+            if (Vec2d.Dot(relVel.Normalized(), toMystery.Normalized()) > 0.96 &&
+                r < world.Mystery.PositionD.Length() + world.Mystery.SoiRadius * 2.0)
+                return false;
+
             onEjected("EJECTED FROM SOLAR SYSTEM");
             return true;
         }

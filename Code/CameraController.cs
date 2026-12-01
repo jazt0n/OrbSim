@@ -84,7 +84,8 @@ internal sealed class CameraController
         if (!IsMapMode || MathF.Abs(direction) < 1e-4f)
             return;
 
-        _mapZoomMultiplier = Math.Clamp(_mapZoomMultiplier * MathF.Exp(direction * 1.6f * dt), 0.15f, 25f);
+        float minMultiplier = Mode == CameraMode.SolarMap ? 0.15f / 1.1f : 0.15f;
+        _mapZoomMultiplier = Math.Clamp(_mapZoomMultiplier * MathF.Exp(direction * 1.6f * dt), minMultiplier, 25f);
     }
 
     public void Update(float dt, Viewport viewport, ShipController ship, SolarSystemSetup world)

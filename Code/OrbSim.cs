@@ -40,6 +40,8 @@ public class OrbSim : Game
     private int _rcsCounterSign;
     private float _rcsCounterTimer;
     private bool _wasHeatThreshold;
+    private int _windowedWidth = 1600;
+    private int _windowedHeight = 900;
     private KeyboardState _prevKeyboard;
     private MouseState _prevMouse;
 
@@ -141,6 +143,9 @@ public class OrbSim : Game
     {
         var keyboard = Keyboard.GetState();
         var mouse = Mouse.GetState();
+
+        if (IsKeyPressed(keyboard, Keys.F11))
+            ToggleFullscreen();
 
         float dt = MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.05f);
         if (dt <= 0f)
@@ -743,5 +748,30 @@ public class OrbSim : Game
             pass.Apply();
             GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, _groundCircleVertices, 0, SimConstants.GroundCircleSegments);
         }
+    }
+
+    private void ToggleFullscreen()
+    {
+        if (!_graphics.IsFullScreen)
+        {
+            if (Window.ClientBounds.Width > 0 && Window.ClientBounds.Height > 0)
+            {
+                _windowedWidth = Window.ClientBounds.Width;
+                _windowedHeight = Window.ClientBounds.Height;
+            }
+
+            var display = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            _graphics.PreferredBackBufferWidth = display.Width;
+            _graphics.PreferredBackBufferHeight = display.Height;
+            _graphics.IsFullScreen = true;
+        }
+        else
+        {
+            _graphics.IsFullScreen = false;
+            _graphics.PreferredBackBufferWidth = _windowedWidth;
+            _graphics.PreferredBackBufferHeight = _windowedHeight;
+        }
+
+        _graphics.ApplyChanges();
     }
 }
