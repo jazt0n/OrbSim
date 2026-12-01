@@ -84,7 +84,8 @@ internal sealed class CameraController
         if (!IsMapMode || MathF.Abs(direction) < 1e-4f)
             return;
 
-        _mapZoomMultiplier = Math.Clamp(_mapZoomMultiplier * MathF.Exp(direction * 1.6f * dt), 0.15f, 25f);
+        float minMultiplier = Mode == CameraMode.SolarMap ? 0.15f / 1.1f : 0.15f;
+        _mapZoomMultiplier = Math.Clamp(_mapZoomMultiplier * MathF.Exp(direction * 1.6f * dt), minMultiplier, 25f);
     }
 
     public void Update(float dt, Viewport viewport, ShipController ship, SolarSystemSetup world)
@@ -104,7 +105,7 @@ internal sealed class CameraController
                 if (_planetaryFocusBody != focus)
                 {
                     _planetaryFocusBody = focus;
-                    _transitionOffset = Position - focus.Position;
+                    _transitionOffset = Position - targetPos;
                 }
 
                 float shipDist = (ship.Position - focus.Position).Length();
@@ -119,7 +120,7 @@ internal sealed class CameraController
                 break;
 
             case CameraMode.CloseShip:
-                targetZoom = Math.Max(SimConstants.CloseShipZoom, ComputeFlightZoom(ship, world) * 1.2f);
+                targetZoom = Math.Max(SimConstants.CloseShipZoom, ComputeFlightZoom(ship, world) * 1.4f);
                 break;
 
             default:
@@ -196,8 +197,10 @@ internal sealed class CameraController
 
     private static Vector2 GetTargetPosition(CameraMode mode, ShipController ship, SolarSystemSetup world) => mode switch
     {
-        CameraMode.SolarMap => ship.GetFocusBody(world.Bodies, world.Sun) == world.Sun ? ship.Position : world.Sun.Position,
-        CameraMode.PlanetaryMap => ship.GetFocusBody(world.Bodies, world.Sun).Position,
+        CameraMode.SolarMap => world.Sun.Position,
+        CameraMode.PlanetaryMap => ship.GetFocusBody(world.Bodies, world.Sun) == world.Sun
+            ? ship.Position
+            : ship.GetFocusBody(world.Bodies, world.Sun).Position,
         _ => ship.Position
     };
 }

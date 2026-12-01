@@ -10,6 +10,7 @@ internal sealed class EffectsManager
     private readonly Star[] _stars;
     private readonly List<ExplosionParticle> _explosionParticles = new(64);
     private readonly List<RcsPuff> _rcsPuffs = new(48);
+    private readonly List<SolarFlareRing> _solarFlares = new(4);
     private readonly Random _rng = new();
 
     private CelestialBody _crashBody;
@@ -17,6 +18,7 @@ internal sealed class EffectsManager
     private float _explosionRingRadius;
     private float _explosionRingAlpha;
     private float _rcsSpawnTimer;
+    private float _nextSolarFlareTimer = 4.5f;
 
     public bool HasActiveCrashSite => _crashBody != null;
     public Vector2 CrashWorldPosition => _crashBody != null ? _crashBody.Position + _crashLocalOffset : Vector2.Zero;
@@ -183,6 +185,112 @@ internal sealed class EffectsManager
         }
     }
 
+    public void UpdateSolarFlares(float dt)
+    {
+        for (int i = _solarFlares.Count - 1; i >= 0; i--)
+        {
+            var flare = _solarFlares[i];
+            flare.Life -= dt;
+            if (flare.Life <= 0f)
+                _solarFlares.RemoveAt(i);
+            else
+                _solarFlares[i] = flare;
+        }
+
+        _nextSolarFlareTimer -= dt;
+        if (_nextSolarFlareTimer <= 0f)
+        {
+            _nextSolarFlareTimer = 6.5f + (float)_rng.NextDouble() * 6.5f;
+            if (_solarFlares.Count < 2)
+            {
+                float maxLife = 3.5f + (float)_rng.NextDouble() * 2.0f;
+                _solarFlares.Add(new SolarFlareRing
+                {
+                    Angle = (float)(_rng.NextDouble() * Math.PI * 2.0),
+                    LoopRadiusFactor = 0.08f + (float)_rng.NextDouble() * 0.06f,
+                    Life = maxLife,
+                    MaxLife = maxLife
+                });
+            }
+        }
+    }
+
+    public void DrawSolarEffects(SpriteBatch spriteBatch, Texture2D puffTexture, CelestialBody sun, float time)
+    {
+        Vector2 origin = new(puffTexture.Width * 0.5f, puffTexture.Height * 0.5f);
+
+        // Subtle animated flame shimmer around the Sun's limb
+        const int flameCount = 28;
+        for (int i = 0; i < flameCount; i++)
+        {
+            float baseAngle = i * (MathF.PI * 2f / flameCount);
+            float sway = 0.035f * MathF.Sin(time * 1.4f + i * 2.1f);
+            float angle = baseAngle + sway;
+            float pulse = 0.5f + 0.5f * MathF.Sin(time * 2.7f + i * 1.7f);
+            float pulse2 = 0.5f + 0.5f * MathF.Cos(time * 1.9f + i * 2.9f);
+
+            Vector2 dir = new(MathF.Cos(angle), MathF.Sin(angle));
+            float radialDist = sun.Radius * (0.985f + 0.045f * pulse);
+            float diameter = sun.Radius * (0.14f + 0.07f * pulse2);
+            float alpha = 0.14f + 0.12f * pulse;
+            Color flameColor = Color.Lerp(new Color(255, 130, 35), new Color(255, 205, 85), pulse2) * alpha;
+
+            spriteBatch.Draw(
+                puffTexture,
+                sun.Position + dir * radialDist,
+                null,
+                flameColor,
+                0f,
+                origin,
+                diameter / puffTexture.Width,
+                SpriteEffects.None,
+                0f);
+        }
+
+        // Uncommon ring-shaped solar flares anchored to the Sun's surface (never erupting away)
+        for (int f = 0; f < _solarFlares.Count; f++)
+        {
+            var flare = _solarFlares[f];
+            float progress = 1f - Math.Clamp(flare.Life / flare.MaxLife, 0f, 1f);
+            float alpha = MathF.Sin(MathF.PI * progress);
+            if (alpha <= 0.01f)
+                continue;
+
+            Vector2 radial = new(MathF.Cos(flare.Angle), MathF.Sin(flare.Angle));
+            Vector2 ringCenter = sun.Position + radial * (sun.Radius * 0.96f);
+            float ringRadius = sun.Radius * flare.LoopRadiusFactor;
+
+            const int ringSegments = 66;
+            float dotDiameter = ringRadius * 0.34f;
+            float coreDiameter = ringRadius * 0.18f;
+            for (int s = 0; s < ringSegments; s++)
+            {
+                float a = s * (MathF.PI * 2f / ringSegments);
+                Vector2 pos = ringCenter + new Vector2(MathF.Cos(a), MathF.Sin(a)) * ringRadius;
+                spriteBatch.Draw(
+                    puffTexture,
+                    pos,
+                    null,
+                    new Color(255, 170, 55) * (0.34f * alpha),
+                    0f,
+                    origin,
+                    dotDiameter / puffTexture.Width,
+                    SpriteEffects.None,
+                    0f);
+                spriteBatch.Draw(
+                    puffTexture,
+                    pos,
+                    null,
+                    new Color(255, 235, 165) * (0.24f * alpha),
+                    0f,
+                    origin,
+                    coreDiameter / puffTexture.Width,
+                    SpriteEffects.None,
+                    0f);
+            }
+        }
+    }
+
     public void DrawStars(SpriteBatch spriteBatch, Texture2D pixel, Viewport viewport, float alphaScale)
     {
         if (alphaScale <= 0.01f)
@@ -272,25 +380,26 @@ internal sealed class EffectsManager
         }
     }
 
-    public void DrawExplosionParticles(SpriteBatch spriteBatch, Texture2D pixel)
+    public void DrawExplosionParticles(SpriteBatch spriteBatch, Texture2D puffTexture)
     {
         if (_crashBody == null || _explosionParticles.Count == 0)
             return;
 
         Vector2 bodyPos = _crashBody.Position;
+        Vector2 origin = new(puffTexture.Width * 0.5f, puffTexture.Height * 0.5f);
         for (int i = 0; i < _explosionParticles.Count; i++)
         {
             var p = _explosionParticles[i];
             float alpha = Math.Clamp(p.Life / p.MaxLife, 0f, 1f);
-            float size = p.Size * (0.5f + 0.5f * alpha);
+            float diameter = p.Size * (0.5f + 0.5f * alpha) * 1.6f;
             spriteBatch.Draw(
-                pixel,
+                puffTexture,
                 bodyPos + p.LocalOffset,
                 null,
                 p.Color * alpha,
                 0f,
-                new Vector2(0.5f, 0.5f),
-                size,
+                origin,
+                diameter / puffTexture.Width,
                 SpriteEffects.None,
                 0f);
         }
@@ -377,5 +486,13 @@ internal sealed class EffectsManager
         public float Life;
         public float MaxLife;
         public float StartRadius;
+    }
+
+    private struct SolarFlareRing
+    {
+        public float Angle;
+        public float LoopRadiusFactor;
+        public float Life;
+        public float MaxLife;
     }
 }

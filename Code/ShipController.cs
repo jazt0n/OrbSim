@@ -29,6 +29,7 @@ internal sealed class ShipController
     public float ThrustThrottle { get; set; } = 1f;
     public bool IsAutoCircularizing { get; set; }
     public AttitudeHoldMode AttitudeHold { get; set; } = AttitudeHoldMode.None;
+    public int AutopilotTurnSign { get; private set; }
 
     public CelestialBody LandedBody { get; private set; }
     public Vec2d LandedLocalOffset { get; private set; }
@@ -58,6 +59,7 @@ internal sealed class ShipController
         IsThrusting = false;
         ThrustThrottle = 1f;
         IsAutoCircularizing = false;
+        AutopilotTurnSign = 0;
         AttitudeHold = AttitudeHoldMode.None;
 
         GroundColorBody = earth;
@@ -91,6 +93,7 @@ internal sealed class ShipController
 
     public void UpdateAttitudeHold(float dt, IReadOnlyList<CelestialBody> bodies, CelestialBody sun)
     {
+        AutopilotTurnSign = 0;
         if (AttitudeHold == AttitudeHoldMode.None || !CanRotate(bodies, sun))
             return;
 
@@ -104,16 +107,25 @@ internal sealed class ShipController
         float angleErr = SimConstants.WrapAngle(targetAngle - Rotation);
         float maxStep = SimConstants.ShipTurnSpeed * dt;
 
-        Rotation = MathF.Abs(angleErr) <= maxStep
-            ? targetAngle
-            : Rotation + MathF.Sign(angleErr) * maxStep;
+        if (MathF.Abs(angleErr) <= maxStep)
+        {
+            Rotation = targetAngle;
+        }
+        else
+        {
+            int sign = MathF.Sign(angleErr);
+            Rotation += sign * maxStep;
+            AutopilotTurnSign = sign;
+        }
     }
 
     public void UpdateAutoCircularize(float dt, IReadOnlyList<CelestialBody> bodies, CelestialBody sun)
     {
+        AutopilotTurnSign = 0;
         if (LandedBody != null || Fuel <= 0f)
         {
             IsAutoCircularizing = false;
+        AutopilotTurnSign = 0;
         AttitudeHold = AttitudeHoldMode.None;
             IsThrusting = false;
             return;
@@ -126,6 +138,7 @@ internal sealed class ShipController
         if (r < 1.0)
         {
             IsAutoCircularizing = false;
+        AutopilotTurnSign = 0;
         AttitudeHold = AttitudeHoldMode.None;
             IsThrusting = false;
             return;
@@ -144,6 +157,7 @@ internal sealed class ShipController
         if (dvMag < 0.05)
         {
             IsAutoCircularizing = false;
+        AutopilotTurnSign = 0;
             AttitudeHold = AttitudeHoldMode.None;
             IsThrusting = false;
             ThrustThrottle = 1f;
@@ -155,9 +169,15 @@ internal sealed class ShipController
         float maxStep = SimConstants.ShipTurnSpeed * dt;
 
         if (MathF.Abs(angleErr) <= maxStep)
+        {
             Rotation = targetAngle;
+        }
         else
-            Rotation += MathF.Sign(angleErr) * maxStep;
+        {
+            int sign = MathF.Sign(angleErr);
+            Rotation += sign * maxStep;
+            AutopilotTurnSign = sign;
+        }
 
         if (MathF.Abs(angleErr) < 0.03f)
         {
@@ -217,6 +237,7 @@ internal sealed class ShipController
                 {
                     IsThrusting = false;
                     IsAutoCircularizing = false;
+        AutopilotTurnSign = 0;
         AttitudeHold = AttitudeHoldMode.None;
                 }
             }
@@ -413,6 +434,7 @@ internal sealed class ShipController
             {
                 VelocityD = body.VelocityD;
                 IsAutoCircularizing = false;
+        AutopilotTurnSign = 0;
                 AttitudeHold = AttitudeHoldMode.None;
                 LockToLandedBody(body, normal);
                 GroundColorBody = body;
@@ -487,12 +509,17 @@ internal sealed class ShipController
         Vec2d relPos = PositionD - world.Sun.PositionD;
         Vec2d relVel = VelocityD - world.Sun.VelocityD;
         double r = relPos.Length();
-        if (r <= SimConstants.PlutoOrbitRadius * 2.3 || Vec2d.Dot(relPos, relVel) <= 0.0)
+        if (r <= SimConstants.PlutoOrbitRadius * 5.52 || Vec2d.Dot(relPos, relVel) <= 0.0)
             return false;
 
         double solarEnergy = 0.5 * relVel.LengthSquared() - SimConstants.GmSun / r;
-        if (solarEnergy >= 0.0 || r > SimConstants.PlutoOrbitRadius * 3.2)
+        if (solarEnergy >= 0.0 || r > SimConstants.PlutoOrbitRadius * 7.68)
         {
+            Vec2d toMystery = world.Mystery.PositionD - PositionD;
+            if (Vec2d.Dot(relVel.Normalized(), toMystery.Normalized()) > 0.70 &&
+                r <= world.Mystery.PositionD.Length() + world.Mystery.SoiRadius * 2.0)
+                return false;
+
             onEjected("EJECTED FROM SOLAR SYSTEM");
             return true;
         }

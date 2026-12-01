@@ -19,6 +19,7 @@ internal sealed class SolarSystemSetup
     public CelestialBody Ganymede { get; }
     public CelestialBody Callisto { get; }
     public CelestialBody Pluto { get; }
+    public CelestialBody Mystery { get; }
     public List<CelestialBody> Bodies { get; }
 
     private SolarSystemSetup(
@@ -33,7 +34,8 @@ internal sealed class SolarSystemSetup
         CelestialBody europa,
         CelestialBody ganymede,
         CelestialBody callisto,
-        CelestialBody pluto)
+        CelestialBody pluto,
+        CelestialBody mystery)
     {
         Sun = sun;
         Venus = venus;
@@ -47,7 +49,8 @@ internal sealed class SolarSystemSetup
         Ganymede = ganymede;
         Callisto = callisto;
         Pluto = pluto;
-        Bodies = [sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto];
+        Mystery = mystery;
+        Bodies = [sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto, mystery];
     }
 
     public static SolarSystemSetup Create(GraphicsDevice graphicsDevice)
@@ -64,6 +67,7 @@ internal sealed class SolarSystemSetup
         var ganymedeSprite = LoadSpriteAsset(graphicsDevice, "Assets/ganymede.png", SimConstants.GanymedeRadius * 2f);
         var callistoSprite = LoadSpriteAsset(graphicsDevice, "Assets/callisto.png", SimConstants.CallistoRadius * 2f);
         var plutoSprite = LoadSpriteAsset(graphicsDevice, "Assets/pluto.png", SimConstants.PlutoRadius * 2f);
+        var mysterySprite = LoadSpriteAsset(graphicsDevice, "Assets/9.png", SimConstants.MysteryRadius * 2f);
 
         var sun = new CelestialBody(
             "Sun",
@@ -194,7 +198,19 @@ internal sealed class SolarSystemSetup
             plutoAngularSpeed,
             rotationSpeed: SimConstants.DefaultBodyRotationSpeed);
 
-        return new SolarSystemSetup(sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto);
+        var mystery = new CelestialBody(
+            "?",
+            SimConstants.MysteryRadius,
+            SimConstants.GmMystery,
+            0f,
+            SimConstants.JupiterGroundFadeAltitude,
+            SimConstants.MysterySoi,
+            mysterySprite)
+        {
+            PositionD = new Vec2d(SimConstants.MysteryPositionX, SimConstants.MysteryPositionY)
+        };
+
+        return new SolarSystemSetup(sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto, mystery);
     }
 
     private static Asteroid CreateAsteroid(

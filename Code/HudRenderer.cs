@@ -21,7 +21,8 @@ internal sealed class HudRenderer
         double missionElapsedSeconds,
         CelestialBody encounterBody = null,
         string soiBannerText = null,
-        float soiBannerTimer = 0f)
+        float soiBannerTimer = 0f,
+        float mysteryBannerTimer = 0f)
     {
         var primary = ship.GetFocusBody(world.Bodies, world.Sun);
         var telemetry = OrbitPredictor.ComputeTelemetry(ship, primary);
@@ -29,7 +30,7 @@ internal sealed class HudRenderer
         string viewLabel = camera.Mode switch
         {
             CameraMode.SolarMap => "SOLAR SYSTEM VIEW",
-            CameraMode.PlanetaryMap => $"{primary.Name.ToUpperInvariant()} SYSTEM VIEW",
+            CameraMode.PlanetaryMap => primary == world.Sun ? "INTERPLANETARY COAST VIEW" : $"{primary.Name.ToUpperInvariant()} SYSTEM VIEW",
             CameraMode.CloseShip => "SHIP ZOOM",
             _ => "FLIGHT CAM"
         };
@@ -145,6 +146,33 @@ internal sealed class HudRenderer
                 new Color(255, 195, 120));
         }
 
+        if (mysteryBannerTimer > 0f)
+        {
+            float elapsed = 12.0f - mysteryBannerTimer;
+            int stage = elapsed < 3.0f ? 0 : elapsed < 6.0f ? 1 : 2;
+            string mysteryText = stage switch
+            {
+                0 => "Anomalous Radio Signal Detected...",
+                1 => "Message Translated...",
+                _ => "Message Reads: \"This is not a place of honor.\""
+            };
+            float stageDuration = stage < 2 ? 3.0f : 6.0f;
+            float localElapsed = elapsed - stage * 3.0f;
+            float localRemaining = stageDuration - localElapsed;
+            float alpha = Math.Clamp(MathF.Min(localElapsed / 0.25f, localRemaining / 0.35f), 0f, 1f);
+            DrawCenteredBanner(
+                spriteBatch,
+                pixel,
+                font,
+                viewport,
+                viewport.Height - 125,
+                mysteryText,
+                new Color(22, 14, 34),
+                new Color(210, 145, 255),
+                new Color(235, 200, 255),
+                alpha);
+        }
+
         if (ShowBottomControlsHint)
         {
             int bottomY = viewport.Height - 36;
@@ -210,6 +238,7 @@ internal sealed class HudRenderer
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mars.Position, screenCenter), 7f, 24, new Color(225, 110, 90) * 0.75f, 1.2f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Jupiter.Position, screenCenter), 9f, 24, new Color(235, 165, 105) * 0.8f, 1.3f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Pluto.Position, screenCenter), 6f, 20, new Color(185, 155, 165) * 0.75f, 1.1f);
+                DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mystery.Position, screenCenter), 9f, 24, new Color(210, 175, 255) * 0.8f, 1.3f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Moon.Position, screenCenter), 5f, 16, Color.LightGray * 0.7f, 1f);
             }
         }
@@ -224,6 +253,7 @@ internal sealed class HudRenderer
             DrawMapLabel(spriteBatch, font, camera, world.Mars.Position, world.Mars.Radius, 14f, "Mars", new Color(235, 120, 100), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Jupiter.Position, world.Jupiter.Radius, 14f, "Jupiter", new Color(235, 165, 105), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Pluto.Position, world.Pluto.Radius, 12f, "Pluto", new Color(195, 165, 175), screenCenter, viewport);
+            DrawMapLabel(spriteBatch, font, camera, world.Mystery.Position, world.Mystery.Radius, 14f, "?", new Color(210, 175, 255), screenCenter, viewport);
         }
         else
         {
@@ -255,6 +285,8 @@ internal sealed class HudRenderer
                 DrawMapLabel(spriteBatch, font, camera, world.Callisto.Position, world.Callisto.Radius, 10f, "Callisto", Color.LightGray, screenCenter, viewport);
             else if (focus == world.Pluto)
                 DrawMapLabel(spriteBatch, font, camera, world.Pluto.Position, world.Pluto.Radius, 12f, "Pluto", new Color(195, 165, 175), screenCenter, viewport);
+            else if (focus == world.Mystery)
+                DrawMapLabel(spriteBatch, font, camera, world.Mystery.Position, world.Mystery.Radius, 14f, "?", new Color(210, 175, 255), screenCenter, viewport);
         }
 
         DrawMapLabel(spriteBatch, font, camera, world.Earth.Position, world.Earth.Radius, 14f, "Earth", new Color(120, 230, 150), screenCenter, viewport);
@@ -268,7 +300,7 @@ internal sealed class HudRenderer
     }
 
     private static int GetGaugeWidth(Viewport viewport) =>
-        (int)(Math.Min(680, Math.Max(340, viewport.Width / 2 - 20)) * 0.85f);
+        (int)(Math.Min(680, Math.Max(340, viewport.Width / 2 - 20)) * 0.85f * 0.90f);
 
     private static void DrawFuelGauge(SpriteBatch spriteBatch, Texture2D pixel, SpriteFont font, Viewport viewport, ShipController ship)
     {
@@ -428,7 +460,7 @@ internal sealed class HudRenderer
     {
         Color warpColor = timeWarp switch
         {
-            <= 1 => Color.LightSkyBlue,
+            <= 1 => Color.White,
             <= 4 => new Color(255, 225, 90),
             <= 16 => new Color(255, 150, 50),
             <= 128 => new Color(255, 70, 65),

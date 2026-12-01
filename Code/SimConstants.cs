@@ -32,17 +32,17 @@ internal readonly record struct Vec2d(double X, double Y)
 internal static class SimConstants
 {
     public const float EarthRadius = 4000f;
-    public const float AtmosphereThickness = 600f * 1.2f;
+    public const float AtmosphereThickness = 720f;
     public const float AtmosphereRadius = EarthRadius + AtmosphereThickness;
     public const float EarthGroundFadeAltitude = 160f;
 
     public const float MoonRadius = EarthRadius * 0.25f;
-    public const float MoonOrbitRadius = 24000f * 0.85f;
+    public const float MoonOrbitRadius = 20400f;
     public const float MoonGroundFadeAltitude = 110f;
 
     public const float MarsRadius = EarthRadius * 0.55f;
     public const float MarsOrbitRadius = 165000f;
-    public const float MarsAtmosphereThickness = 360f * 1.2f;
+    public const float MarsAtmosphereThickness = 432f;
     public const float MarsAtmosphereRadius = MarsRadius + MarsAtmosphereThickness;
     public const float MarsAtmosphereDensityScale = 0.30f;
     public const float MarsGroundFadeAltitude = 120f;
@@ -52,14 +52,14 @@ internal static class SimConstants
 
     public const float VenusRadius = EarthRadius * 0.95f;
     public const float VenusOrbitRadius = 46000f;
-    public const float VenusAtmosphereThickness = 950f * 1.2f;
+    public const float VenusAtmosphereThickness = 1140f;
     public const float VenusAtmosphereRadius = VenusRadius + VenusAtmosphereThickness;
     public const float VenusAtmosphereDensityScale = 2.2f;
     public const float VenusGroundFadeAltitude = 160f;
 
     public const float JupiterRadius = EarthRadius * 1.85f;
     public const float JupiterOrbitRadius = 290000f;
-    public const float JupiterAtmosphereThickness = 1400f * 1.2f;
+    public const float JupiterAtmosphereThickness = 1680f;
     public const float JupiterAtmosphereRadius = JupiterRadius + JupiterAtmosphereThickness;
     public const float JupiterAtmosphereDensityScale = 2.8f;
     public const float JupiterMaxSoi = 85000f;
@@ -79,13 +79,18 @@ internal static class SimConstants
     public const float PlutoOrbitRadius = EarthOrbitRadius * 4f;
     public const float PlutoGroundFadeAltitude = 70f;
 
+    public const float MysteryRadius = JupiterRadius;
+    public const double MysteryPositionX = -3_357_500.0;
+    public const double MysteryPositionY = -1_535_000.0;
+    public const float MysterySoi = JupiterMaxSoi;
+
     public const float SunRadius = 10000f;
     public const float SunCoronaRadius = 13000f;
     public const float SunGroundFadeAltitude = 500f;
     public const float EarthOrbitRadius = 100000f;
 
     // Gravitational parameters (all bodies scaled by 0.85; Earth surface g = 102 m/s^2)
-    private const double GmEarthBase = 60.0 * EarthRadius * EarthRadius * 0.85;
+    private const double GmEarthBase = 816_000_000.0;
     public const double GmEarth = GmEarthBase * 2.0;
     public const double GmMoon = GmEarth * 0.015;
     public const double GmMars = GmEarth * 0.20;
@@ -97,12 +102,13 @@ internal static class SimConstants
     public const double GmGanymede = GmEarth * 0.030;
     public const double GmCallisto = GmEarth * 0.022;
     public const double GmPluto = GmEarth * 0.004;
+    public const double GmMystery = GmJupiter * 2.0;
     public const double GmSun = GmEarthBase * 10.0;
 
-    public const float ShipWorldHeight = 44f * 0.6f * 0.5f;
-    public const float ShipThrust = 160f * 0.90f;
+    public const float ShipWorldHeight = 13.2f;
+    public const float ShipThrust = 144f;
     public const float ShipTurnSpeed = 2.6f;
-    public const float MaxFuel = 200f * 0.90f * 0.85f * 0.90f;
+    public const float MaxFuel = 123.93f;
     public const float FuelBurnRate = 2.4f;
     public const float CrashImpactSpeed = 80f;
     public const float ReentryFlameSpeed = 400f;
@@ -115,10 +121,10 @@ internal static class SimConstants
     public const float MaxAtmoHeatRate = 110f;
 
     public const float DragThresholdSpeed = 120f;
-    public const float AtmoDragCoeff = 0.0018f * 2f * 2f;
+    public const float AtmoDragCoeff = 0.0072f;
 
-    public const float LandedZoom = 3.2f * 1.5f;
-    public const float CloseShipZoom = 2.6f * 2f;
+    public const float LandedZoom = 4.8f;
+    public const float CloseShipZoom = 5.2f;
     public const float MinFlightZoom = 0.04f;
     public const float SpeedZoomFactor = 0.015f;
     public const float CameraSmoothRate = 7f;

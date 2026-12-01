@@ -96,7 +96,7 @@ internal sealed class OrbitPredictor
             for (int b = 0; b < world.Bodies.Count; b++)
             {
                 var candidate = world.Bodies[b];
-                if (candidate == primary || candidate.OrbitParent != primary)
+                if (candidate == primary || (candidate.OrbitParent != primary && !(primary == world.Sun && candidate.OrbitParent == null)))
                     continue;
 
                 if ((worldPosAtT1 - candidate.GetPositionAtOffset(t1)).Length() <= candidate.SoiRadius)

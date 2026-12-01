@@ -1,9 +1,7 @@
 using System;
 using Microsoft.Xna.Framework;
-using Microsoft.Xna.Framework.Audio;
 using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
-using Microsoft.Xna.Framework.Media;
 
 namespace OrbSim;
 
@@ -37,11 +35,19 @@ public class OrbSim : Game
     private CelestialBody _lastPrimaryBody;
     private string _soiBannerText = string.Empty;
     private float _soiBannerTimer;
+    private bool _mysterySignalTriggered;
+    private float _mysteryBannerTimer;
     private float _mHoldTime;
     private bool _mHoldTriggered;
+    private int _rcsBurstSign;
+    private float _rcsBurstTimer;
     private int _rcsCounterSign;
     private float _rcsCounterTimer;
+    private int _manualTurnSign;
+    private int _prevTurnSign;
     private bool _wasHeatThreshold;
+    private int _windowedWidth = 1600;
+    private int _windowedHeight = 900;
     private KeyboardState _prevKeyboard;
     private MouseState _prevMouse;
 
@@ -49,8 +55,8 @@ public class OrbSim : Game
     {
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = 1280,
-            PreferredBackBufferHeight = 720
+            PreferredBackBufferWidth = 1600,
+            PreferredBackBufferHeight = 900
         };
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
@@ -130,10 +136,16 @@ public class OrbSim : Game
         _lastPrimaryBody = _world.Earth;
         _soiBannerText = string.Empty;
         _soiBannerTimer = 0f;
+        _mysterySignalTriggered = false;
+        _mysteryBannerTimer = 0f;
         _mHoldTime = 0f;
         _mHoldTriggered = false;
+        _rcsBurstSign = 0;
+        _rcsBurstTimer = 0f;
         _rcsCounterSign = 0;
         _rcsCounterTimer = 0f;
+        _manualTurnSign = 0;
+        _prevTurnSign = 0;
         _wasHeatThreshold = false;
         _menu.ResetForGameplay();
         _orbitPredictor.Update(_ship, _world);
@@ -143,6 +155,9 @@ public class OrbSim : Game
     {
         var keyboard = Keyboard.GetState();
         var mouse = Mouse.GetState();
+
+        if (IsKeyPressed(keyboard, Keys.F11))
+            ToggleFullscreen();
 
         float dt = MathF.Min((float)gameTime.ElapsedGameTime.TotalSeconds, 0.05f);
         if (dt <= 0f)
@@ -156,7 +171,17 @@ public class OrbSim : Game
                 return;
 
             case GameScreenState.FadingToBlack:
-                _menu.UpdateFadeToBlack(dt, ResetSimulation);
+                _menu.UpdateFadeToBlack(dt);
+                FinishUpdate(keyboard, mouse, gameTime);
+                return;
+
+            case GameScreenState.ShowingFullscreenNotice:
+                _menu.UpdateFullscreenNotice(dt);
+                FinishUpdate(keyboard, mouse, gameTime);
+                return;
+
+            case GameScreenState.FadingNoticeToBlack:
+                _menu.UpdateFadeNoticeToBlack(dt, ResetSimulation);
                 FinishUpdate(keyboard, mouse, gameTime);
                 return;
 
@@ -199,14 +224,13 @@ public class OrbSim : Game
 
         if (_menu.IsPauseMenuOpen)
         {
-            _menu.UpdatePauseMenu(GraphicsDevice.Viewport, keyboard, _prevKeyboard, mouse, _prevMouse, Exit);
+            _menu.UpdatePauseMenu(GraphicsDevice.Viewport, _hudFont, keyboard, _prevKeyboard, mouse, _prevMouse, Exit);
             FinishUpdate(keyboard, mouse, gameTime);
             return;
         }
 
-        float prevRotation = _ship.Rotation;
         HandleGameplayInput(keyboard, mouse, dt);
-        StepSimulation(dt * _timeWarp, dt, prevRotation);
+        StepSimulation(dt * _timeWarp, dt);
         FinishUpdate(keyboard, mouse, gameTime);
     }
 
@@ -284,6 +308,7 @@ public class OrbSim : Game
 
         bool canRotate = _ship.CanRotate(_world.Bodies, _world.Sun);
         bool manualTurn = canRotate && (keyboard.IsKeyDown(Keys.A) || keyboard.IsKeyDown(Keys.D));
+        _manualTurnSign = 0;
         bool manualThrust = keyboard.IsKeyDown(Keys.Space);
         if (manualTurn)
             _ship.AttitudeHold = AttitudeHoldMode.None;
@@ -295,28 +320,13 @@ public class OrbSim : Game
             if (keyboard.IsKeyDown(Keys.A))
             {
                 _ship.Rotation -= SimConstants.ShipTurnSpeed * dt;
-                _rcsCounterTimer = 0f;
+                _manualTurnSign -= 1;
             }
             if (keyboard.IsKeyDown(Keys.D))
             {
                 _ship.Rotation += SimConstants.ShipTurnSpeed * dt;
-                _rcsCounterTimer = 0f;
+                _manualTurnSign += 1;
             }
-
-            if (!keyboard.IsKeyDown(Keys.A) && _prevKeyboard.IsKeyDown(Keys.A))
-            {
-                _rcsCounterSign = 1;
-                _rcsCounterTimer = 0.1f;
-            }
-            else if (!keyboard.IsKeyDown(Keys.D) && _prevKeyboard.IsKeyDown(Keys.D))
-            {
-                _rcsCounterSign = -1;
-                _rcsCounterTimer = 0.1f;
-            }
-        }
-        else
-        {
-            _rcsCounterTimer = 0f;
         }
 
         if (_ship.IsAutoCircularizing)
@@ -389,7 +399,7 @@ public class OrbSim : Game
         }
     }
 
-    private void StepSimulation(float physicsDt, float? realDt = null, float? prevShipRotation = null)
+    private void StepSimulation(float physicsDt, float? realDt = null)
     {
         float camDt = realDt ?? physicsDt;
         if (!_ship.IsAutoCircularizing)
@@ -398,14 +408,30 @@ public class OrbSim : Game
         int rcsTurnSign = 0;
         if (!_ship.IsThrusting && _ship.LandedBody == null)
         {
-            if (prevShipRotation.HasValue)
+            int activeTurnSign = _manualTurnSign != 0 ? _manualTurnSign : _ship.AutopilotTurnSign;
+            if (activeTurnSign != _prevTurnSign)
             {
-                float rotDelta = SimConstants.WrapAngle(_ship.Rotation - prevShipRotation.Value);
-                if (MathF.Abs(rotDelta) > 1e-4f)
-                    rcsTurnSign = MathF.Sign(rotDelta);
+                if (activeTurnSign != 0)
+                {
+                    _rcsBurstSign = activeTurnSign;
+                    _rcsBurstTimer = 0.2f;
+                    _rcsCounterTimer = 0f;
+                }
+                else
+                {
+                    _rcsBurstTimer = 0f;
+                    _rcsCounterSign = -_prevTurnSign;
+                    _rcsCounterTimer = 0.2f;
+                }
+                _prevTurnSign = activeTurnSign;
             }
 
-            if (rcsTurnSign == 0 && _rcsCounterTimer > 0f)
+            if (_rcsBurstTimer > 0f)
+            {
+                rcsTurnSign = _rcsBurstSign;
+                _rcsBurstTimer = MathF.Max(0f, _rcsBurstTimer - camDt);
+            }
+            else if (_rcsCounterTimer > 0f)
             {
                 rcsTurnSign = _rcsCounterSign;
                 _rcsCounterTimer = MathF.Max(0f, _rcsCounterTimer - camDt);
@@ -413,9 +439,12 @@ public class OrbSim : Game
         }
         else
         {
+            _rcsBurstTimer = 0f;
             _rcsCounterTimer = 0f;
+            _prevTurnSign = 0;
         }
         _effects.UpdateRcsPuffs(camDt, _ship, rcsTurnSign);
+        _effects.UpdateSolarFlares(camDt);
         _ship.StepPhysics(
             physicsDt,
             _world,
@@ -458,13 +487,16 @@ public class OrbSim : Game
         _camera.Update(camDt, GraphicsDevice.Viewport, _ship, _world);
         if (_soiBannerTimer > 0f)
             _soiBannerTimer = MathF.Max(0f, _soiBannerTimer - camDt);
+        if (_mysteryBannerTimer > 0f)
+            _mysteryBannerTimer = MathF.Max(0f, _mysteryBannerTimer - camDt);
 
         if (!_menu.IsGameOver)
         {
             var currentPrimary = _ship.GetFocusBody(_world.Bodies, _world.Sun);
             if (_lastPrimaryBody != null && currentPrimary != _lastPrimaryBody)
             {
-                bool enteredDeeperSoi = currentPrimary.OrbitParent == _lastPrimaryBody;
+                bool enteredDeeperSoi = currentPrimary.OrbitParent == _lastPrimaryBody ||
+                                       (_lastPrimaryBody == _world.Sun && currentPrimary == _world.Mystery);
                 if (enteredDeeperSoi)
                 {
                     _timeWarp = 1;
@@ -476,6 +508,15 @@ public class OrbSim : Game
             }
             _lastPrimaryBody = currentPrimary;
 
+            if (!_mysterySignalTriggered &&
+                currentPrimary == _world.Mystery &&
+                _ship.LandedBody == null &&
+                OrbitPredictor.ComputeTelemetry(_ship, _world.Mystery).IsStableOrbit)
+            {
+                _mysterySignalTriggered = true;
+                _mysteryBannerTimer = 12.0f;
+            }
+
             _orbitPredictor.Update(_ship, _world, camDt);
         }
     }
@@ -486,6 +527,28 @@ public class OrbSim : Game
     protected override void Draw(GameTime gameTime)
     {
         var viewport = GraphicsDevice.Viewport;
+
+        if (_menu.ScreenState is GameScreenState.ShowingFullscreenNotice or GameScreenState.FadingNoticeToBlack)
+        {
+            GraphicsDevice.Clear(Color.Black);
+            const string notice = "This game works best in fullscreen";
+            const float noticeScale = 1.35f;
+            Vector2 noticeSize = _hudFont.MeasureString(notice) * noticeScale;
+            Vector2 noticePos = new((viewport.Width - noticeSize.X) * 0.5f, (viewport.Height - noticeSize.Y) * 0.5f);
+
+            const string subNotice = "Confused about something? Open the Encyclopedia for some hard-hitting facts which might help... probably";
+            const float subNoticeScale = noticeScale * 0.66f;
+            Vector2 subNoticeSize = _hudFont.MeasureString(subNotice) * subNoticeScale;
+            Vector2 subNoticePos = new((viewport.Width - subNoticeSize.X) * 0.5f, noticePos.Y + noticeSize.Y + 14f);
+
+            _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            Color noticeColor = Color.White * _menu.FullscreenNoticeAlpha;
+            _spriteBatch.DrawString(_hudFont, notice, noticePos, noticeColor, 0f, Vector2.Zero, noticeScale, SpriteEffects.None, 0f);
+            _spriteBatch.DrawString(_hudFont, subNotice, subNoticePos, noticeColor, 0f, Vector2.Zero, subNoticeScale, SpriteEffects.None, 0f);
+            _spriteBatch.End();
+            base.Draw(gameTime);
+            return;
+        }
 
         if (_menu.ScreenState is GameScreenState.StartMenu or GameScreenState.FadingToBlack)
         {
@@ -526,6 +589,8 @@ public class OrbSim : Game
             (SimConstants.SunCoronaRadius * 2f) / _sunCoronaTexture.Width,
             SpriteEffects.None,
             0f);
+
+        _effects.DrawSolarEffects(_spriteBatch, _rcsPuffTexture, _world.Sun, (float)gameTime.TotalGameTime.TotalSeconds);
 
         _spriteBatch.Draw(
             _atmosphereTexture,
@@ -626,12 +691,12 @@ public class OrbSim : Game
                 0f);
         }
 
-        _effects.DrawExplosionParticles(_spriteBatch, _pixel);
+        _effects.DrawExplosionParticles(_spriteBatch, _rcsPuffTexture);
         _spriteBatch.End();
 
         // 6. HUD and menus
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-        _hud.Draw(_spriteBatch, _pixel, _hudFont, viewport, _ship, _world, _camera, _timeWarp, _missionElapsedSeconds, _orbitPredictor.EncounterBody, _soiBannerText, _soiBannerTimer);
+        _hud.Draw(_spriteBatch, _pixel, _hudFont, viewport, _ship, _world, _camera, _timeWarp, _missionElapsedSeconds, _orbitPredictor.EncounterBody, _soiBannerText, _soiBannerTimer, _mysteryBannerTimer);
 
         if (_camera.IsMapMode && _mHoldTime > 0.12f && !_mHoldTriggered)
         {
@@ -710,5 +775,30 @@ public class OrbSim : Game
             pass.Apply();
             GraphicsDevice.DrawUserPrimitives(PrimitiveType.TriangleList, _groundCircleVertices, 0, SimConstants.GroundCircleSegments);
         }
+    }
+
+    private void ToggleFullscreen()
+    {
+        if (!_graphics.IsFullScreen)
+        {
+            if (Window.ClientBounds.Width > 0 && Window.ClientBounds.Height > 0)
+            {
+                _windowedWidth = Window.ClientBounds.Width;
+                _windowedHeight = Window.ClientBounds.Height;
+            }
+
+            var display = GraphicsAdapter.DefaultAdapter.CurrentDisplayMode;
+            _graphics.PreferredBackBufferWidth = display.Width;
+            _graphics.PreferredBackBufferHeight = display.Height;
+            _graphics.IsFullScreen = true;
+        }
+        else
+        {
+            _graphics.IsFullScreen = false;
+            _graphics.PreferredBackBufferWidth = _windowedWidth;
+            _graphics.PreferredBackBufferHeight = _windowedHeight;
+        }
+
+        _graphics.ApplyChanges();
     }
 }
