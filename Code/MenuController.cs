@@ -9,6 +9,8 @@ internal enum GameScreenState
 {
     StartMenu,
     FadingToBlack,
+    ShowingFullscreenNotice,
+    FadingNoticeToBlack,
     FadingInToGame,
     Playing
 }
@@ -16,7 +18,7 @@ internal enum GameScreenState
 internal sealed class MenuController
 {
     private static readonly string[] StartMenuItems = ["Start", "Quit"];
-    private static readonly string[] PauseMenuItems = ["Resume", "Encyclopedia", "Controls", "Return to Main Menu"];
+    private static readonly string[] PauseMenuItems = ["Resume", "Controls", "Encyclopedia", "Return to Main Menu"];
     private static readonly string[] ResetConfirmItems = ["Reset", "Cancel"];
     private static readonly string[] GameOverItems = ["Retry", "Main Menu"];
     private static readonly (string Key, string Action)[] ControlEntries =
@@ -40,10 +42,12 @@ internal sealed class MenuController
     private int _gameOverSelectedIndex;
     private float _startMenuEarthAngle;
     private float _startMenuShipAngle = -0.38f;
+    private float _fullscreenNoticeTimer;
     private readonly EncyclopediaMenu _encyclopedia = new();
 
     public GameScreenState ScreenState { get; private set; } = GameScreenState.StartMenu;
     public float FadeAlpha { get; private set; }
+    public float FullscreenNoticeAlpha { get; private set; }
     public bool IsPauseMenuOpen { get; private set; }
     public bool IsShowingControls { get; private set; }
     public bool IsShowingEncyclopedia { get; private set; }
@@ -161,17 +165,41 @@ internal sealed class MenuController
             _startMenuShipAngle = -2.1f;
     }
 
-    public bool UpdateFadeToBlack(float dt, Action onFadeBlackComplete)
+    public bool UpdateFadeToBlack(float dt)
     {
         AdvanceStartMenuBackground(dt);
         FadeAlpha = MathF.Min(1f, FadeAlpha + dt / SimConstants.FadeDuration);
         if (FadeAlpha >= 1f)
         {
-            onFadeBlackComplete();
-            ScreenState = GameScreenState.FadingInToGame;
+            FadeAlpha = 1f;
+            FullscreenNoticeAlpha = 1f;
+            _fullscreenNoticeTimer = 2.0f;
+            ScreenState = GameScreenState.ShowingFullscreenNotice;
             return true;
         }
         return false;
+    }
+
+    public void UpdateFullscreenNotice(float dt)
+    {
+        _fullscreenNoticeTimer -= dt;
+        if (_fullscreenNoticeTimer <= 0f)
+        {
+            _fullscreenNoticeTimer = 0f;
+            ScreenState = GameScreenState.FadingNoticeToBlack;
+        }
+    }
+
+    public void UpdateFadeNoticeToBlack(float dt, Action onFadeBlackComplete)
+    {
+        FullscreenNoticeAlpha = MathF.Max(0f, FullscreenNoticeAlpha - dt / SimConstants.FadeDuration);
+        if (FullscreenNoticeAlpha <= 0f)
+        {
+            FullscreenNoticeAlpha = 0f;
+            onFadeBlackComplete();
+            FadeAlpha = 1f;
+            ScreenState = GameScreenState.FadingInToGame;
+        }
     }
 
     public void UpdateFadeInToGame(float dt)
@@ -230,11 +258,11 @@ internal sealed class MenuController
                         IsPauseMenuOpen = false;
                         break;
                     case 1:
-                        _encyclopedia.Reset();
-                        IsShowingEncyclopedia = true;
+                        IsShowingControls = true;
                         break;
                     case 2:
-                        IsShowingControls = true;
+                        _encyclopedia.Reset();
+                        IsShowingEncyclopedia = true;
                         break;
                     case 3:
                         ReturnToStartMenu();

@@ -428,7 +428,7 @@ internal sealed class HudRenderer
     {
         Color warpColor = timeWarp switch
         {
-            <= 1 => Color.LightSkyBlue,
+            <= 1 => Color.White,
             <= 4 => new Color(255, 225, 90),
             <= 16 => new Color(255, 150, 50),
             <= 128 => new Color(255, 70, 65),

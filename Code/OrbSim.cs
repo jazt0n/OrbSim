@@ -49,8 +49,8 @@ public class OrbSim : Game
     {
         _graphics = new GraphicsDeviceManager(this)
         {
-            PreferredBackBufferWidth = 1280,
-            PreferredBackBufferHeight = 720
+            PreferredBackBufferWidth = 1600,
+            PreferredBackBufferHeight = 900
         };
         Content.RootDirectory = "Content";
         IsMouseVisible = true;
@@ -156,7 +156,17 @@ public class OrbSim : Game
                 return;
 
             case GameScreenState.FadingToBlack:
-                _menu.UpdateFadeToBlack(dt, ResetSimulation);
+                _menu.UpdateFadeToBlack(dt);
+                FinishUpdate(keyboard, mouse, gameTime);
+                return;
+
+            case GameScreenState.ShowingFullscreenNotice:
+                _menu.UpdateFullscreenNotice(dt);
+                FinishUpdate(keyboard, mouse, gameTime);
+                return;
+
+            case GameScreenState.FadingNoticeToBlack:
+                _menu.UpdateFadeNoticeToBlack(dt, ResetSimulation);
                 FinishUpdate(keyboard, mouse, gameTime);
                 return;
 
@@ -486,6 +496,20 @@ public class OrbSim : Game
     protected override void Draw(GameTime gameTime)
     {
         var viewport = GraphicsDevice.Viewport;
+
+        if (_menu.ScreenState is GameScreenState.ShowingFullscreenNotice or GameScreenState.FadingNoticeToBlack)
+        {
+            GraphicsDevice.Clear(Color.Black);
+            const string notice = "This game works best in fullscreen";
+            const float noticeScale = 1.35f;
+            Vector2 noticeSize = _hudFont.MeasureString(notice) * noticeScale;
+            Vector2 noticePos = new((viewport.Width - noticeSize.X) * 0.5f, (viewport.Height - noticeSize.Y) * 0.5f);
+            _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
+            _spriteBatch.DrawString(_hudFont, notice, noticePos, Color.White * _menu.FullscreenNoticeAlpha, 0f, Vector2.Zero, noticeScale, SpriteEffects.None, 0f);
+            _spriteBatch.End();
+            base.Draw(gameTime);
+            return;
+        }
 
         if (_menu.ScreenState is GameScreenState.StartMenu or GameScreenState.FadingToBlack)
         {
