@@ -19,6 +19,7 @@ internal sealed class SolarSystemSetup
     public CelestialBody Ganymede { get; }
     public CelestialBody Callisto { get; }
     public CelestialBody Pluto { get; }
+    public Asteroid Comet { get; }
     public CelestialBody Mystery { get; }
     public List<CelestialBody> Bodies { get; }
 
@@ -35,6 +36,7 @@ internal sealed class SolarSystemSetup
         CelestialBody ganymede,
         CelestialBody callisto,
         CelestialBody pluto,
+        Asteroid comet,
         CelestialBody mystery)
     {
         Sun = sun;
@@ -49,8 +51,9 @@ internal sealed class SolarSystemSetup
         Ganymede = ganymede;
         Callisto = callisto;
         Pluto = pluto;
+        Comet = comet;
         Mystery = mystery;
-        Bodies = [sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto, mystery];
+        Bodies = [sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto, comet, mystery];
     }
 
     public static SolarSystemSetup Create(GraphicsDevice graphicsDevice)
@@ -67,6 +70,7 @@ internal sealed class SolarSystemSetup
         var ganymedeSprite = LoadSpriteAsset(graphicsDevice, "Assets/ganymede.png", SimConstants.GanymedeRadius * 2f);
         var callistoSprite = LoadSpriteAsset(graphicsDevice, "Assets/callisto.png", SimConstants.CallistoRadius * 2f);
         var plutoSprite = LoadSpriteAsset(graphicsDevice, "Assets/pluto.png", SimConstants.PlutoRadius * 2f);
+        var cometSprite = LoadSpriteAsset(graphicsDevice, "Assets/comet.png", SimConstants.CometRadius * 2f);
         var mysterySprite = LoadSpriteAsset(graphicsDevice, "Assets/9.png", SimConstants.MysteryRadius * 2f);
 
         var sun = new CelestialBody(
@@ -198,6 +202,25 @@ internal sealed class SolarSystemSetup
             plutoAngularSpeed,
             rotationSpeed: SimConstants.DefaultBodyRotationSpeed);
 
+        double cometA = SimConstants.CometSemiMajorAxis;
+        double cometAngularSpeed = -Math.Sqrt(SimConstants.GmSun / (cometA * cometA * cometA));
+        var comet = new Asteroid(
+            "Comet",
+            SimConstants.CometRadius,
+            SimConstants.GmComet,
+            SimConstants.CometSoi,
+            cometSprite,
+            sun,
+            cometA,
+            cometAngularSpeed,
+            rotationSpeed: SimConstants.DefaultBodyRotationSpeed * 1.4,
+            orbitEccentricity: SimConstants.CometEccentricity,
+            orbitArgumentOfPeriapsis: SimConstants.CometArgumentOfPeriapsis)
+        {
+            OrbitAngle = 0.85
+        };
+        comet.UpdateOrbitState();
+
         var mystery = new CelestialBody(
             "?",
             SimConstants.MysteryRadius,
@@ -210,7 +233,7 @@ internal sealed class SolarSystemSetup
             PositionD = new Vec2d(SimConstants.MysteryPositionX, SimConstants.MysteryPositionY)
         };
 
-        return new SolarSystemSetup(sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto, mystery);
+        return new SolarSystemSetup(sun, venus, earth, moon, mars, deimos, jupiter, io, europa, ganymede, callisto, pluto, comet, mystery);
     }
 
     private static Asteroid CreateAsteroid(

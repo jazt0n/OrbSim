@@ -28,7 +28,9 @@ internal class CelestialBody
         float atmosphereDensityScale = 1f,
         Color? atmosphereSkyColor = null,
         bool explodeOnContact = false,
-        double rotationSpeed = 0.0)
+        double rotationSpeed = 0.0,
+        double orbitEccentricity = 0.0,
+        double orbitArgumentOfPeriapsis = 0.0)
     {
         Name = name;
         Radius = radius;
@@ -44,6 +46,8 @@ internal class CelestialBody
         OrbitParent = orbitParent;
         OrbitRadius = orbitRadius;
         OrbitAngularSpeed = orbitAngularSpeed;
+        OrbitEccentricity = orbitEccentricity;
+        OrbitArgumentOfPeriapsis = orbitArgumentOfPeriapsis;
     }
 
     public string Name { get; }
@@ -60,6 +64,8 @@ internal class CelestialBody
     public CelestialBody OrbitParent { get; }
     public double OrbitRadius { get; }
     public double OrbitAngularSpeed { get; }
+    public double OrbitEccentricity { get; }
+    public double OrbitArgumentOfPeriapsis { get; }
     public double RotationSpeed { get; }
 
     public double OrbitAngle { get; set; }
@@ -74,12 +80,9 @@ internal class CelestialBody
         if (OrbitParent == null)
             return;
 
-        double cos = Math.Cos(OrbitAngle);
-        double sin = Math.Sin(OrbitAngle);
-        PositionD = OrbitParent.PositionD + new Vec2d(cos * OrbitRadius, sin * OrbitRadius);
-        VelocityD = OrbitParent.VelocityD + new Vec2d(
-            -sin * OrbitRadius * OrbitAngularSpeed,
-             cos * OrbitRadius * OrbitAngularSpeed);
+        ComputeEllipticalState(OrbitAngle, out Vec2d relPos, out Vec2d relVel);
+        PositionD = OrbitParent.PositionD + relPos;
+        VelocityD = OrbitParent.VelocityD + relVel;
     }
 
     public Vec2d GetPositionAtOffset(double futureTime)
@@ -87,9 +90,8 @@ internal class CelestialBody
         if (OrbitParent == null)
             return PositionD;
 
-        double angle = OrbitAngle + OrbitAngularSpeed * futureTime;
-        return OrbitParent.GetPositionAtOffset(futureTime) +
-               new Vec2d(Math.Cos(angle) * OrbitRadius, Math.Sin(angle) * OrbitRadius);
+        ComputeEllipticalState(OrbitAngle + OrbitAngularSpeed * futureTime, out Vec2d relPos, out _);
+        return OrbitParent.GetPositionAtOffset(futureTime) + relPos;
     }
 
     public Vec2d GetVelocityAtOffset(double futureTime)
@@ -97,9 +99,65 @@ internal class CelestialBody
         if (OrbitParent == null)
             return VelocityD;
 
-        double angle = OrbitAngle + OrbitAngularSpeed * futureTime;
-        return OrbitParent.GetVelocityAtOffset(futureTime) +
-               new Vec2d(-Math.Sin(angle) * OrbitRadius * OrbitAngularSpeed, Math.Cos(angle) * OrbitRadius * OrbitAngularSpeed);
+        ComputeEllipticalState(OrbitAngle + OrbitAngularSpeed * futureTime, out _, out Vec2d relVel);
+        return OrbitParent.GetVelocityAtOffset(futureTime) + relVel;
+    }
+
+    public Vector2 GetOrbitPointAtEccentricAnomaly(double eccentricAnomaly)
+    {
+        if (OrbitParent == null)
+            return Position;
+
+        double cosE = Math.Cos(eccentricAnomaly);
+        double sinE = Math.Sin(eccentricAnomaly);
+        double bScale = Math.Sqrt(Math.Max(0.0, 1.0 - OrbitEccentricity * OrbitEccentricity));
+        double xp = OrbitRadius * (cosE - OrbitEccentricity);
+        double yp = OrbitRadius * bScale * sinE;
+        double cosW = Math.Cos(OrbitArgumentOfPeriapsis);
+        double sinW = Math.Sin(OrbitArgumentOfPeriapsis);
+        return OrbitParent.Position + new Vector2((float)(xp * cosW - yp * sinW), (float)(xp * sinW + yp * cosW));
+    }
+
+    private void ComputeEllipticalState(double meanAnomaly, out Vec2d relPos, out Vec2d relVel)
+    {
+        if (OrbitEccentricity <= 1e-8)
+        {
+            double angle = meanAnomaly + OrbitArgumentOfPeriapsis;
+            double cos = Math.Cos(angle);
+            double sin = Math.Sin(angle);
+            relPos = new Vec2d(cos * OrbitRadius, sin * OrbitRadius);
+            relVel = new Vec2d(-sin * OrbitRadius * OrbitAngularSpeed, cos * OrbitRadius * OrbitAngularSpeed);
+            return;
+        }
+
+        double e = OrbitEccentricity;
+        double m = meanAnomaly % (Math.PI * 2.0);
+        if (m < -Math.PI) m += Math.PI * 2.0;
+        if (m > Math.PI) m -= Math.PI * 2.0;
+
+        double ea = m + e * Math.Sin(m);
+        for (int iter = 0; iter < 6; iter++)
+        {
+            double f = ea - e * Math.Sin(ea) - m;
+            double fp = 1.0 - e * Math.Cos(ea);
+            ea -= f / fp;
+        }
+
+        double cosE = Math.Cos(ea);
+        double sinE = Math.Sin(ea);
+        double sqrt1MinusE2 = Math.Sqrt(Math.Max(0.0, 1.0 - e * e));
+        double xp = OrbitRadius * (cosE - e);
+        double yp = OrbitRadius * sqrt1MinusE2 * sinE;
+
+        double r = OrbitRadius * (1.0 - e * cosE);
+        double velFactor = (OrbitAngularSpeed * OrbitRadius * OrbitRadius) / Math.Max(1e-6, r);
+        double vxp = -velFactor * sinE;
+        double vyp = velFactor * sqrt1MinusE2 * cosE;
+
+        double cosW = Math.Cos(OrbitArgumentOfPeriapsis);
+        double sinW = Math.Sin(OrbitArgumentOfPeriapsis);
+        relPos = new Vec2d(xp * cosW - yp * sinW, xp * sinW + yp * cosW);
+        relVel = new Vec2d(vxp * cosW - vyp * sinW, vxp * sinW + vyp * cosW);
     }
 
     public static void AdvanceAll(IReadOnlyList<CelestialBody> bodies, double dt)
@@ -124,8 +182,14 @@ internal class CelestialBody
             return Vec2d.Zero;
 
         Vec2d offset = body.PositionD - body.OrbitParent.PositionD;
-        return ComputeOrbitalAcceleration(body.OrbitParent) -
-               offset * (body.OrbitAngularSpeed * body.OrbitAngularSpeed);
+        double rSq = offset.LengthSquared();
+        if (rSq < 1e-6)
+            return ComputeOrbitalAcceleration(body.OrbitParent);
+
+        double a = body.OrbitRadius;
+        double invR3 = 1.0 / (rSq * Math.Sqrt(rSq));
+        double scale = body.OrbitAngularSpeed * body.OrbitAngularSpeed * (a * a * a) * invR3;
+        return ComputeOrbitalAcceleration(body.OrbitParent) - offset * scale;
     }
 
     public static Vec2d ComputeGravity(IReadOnlyList<CelestialBody> bodies, Vec2d pos, double futureTime)
@@ -212,7 +276,9 @@ internal sealed class Asteroid : CelestialBody
         CelestialBody orbitParent = null,
         double orbitRadius = 0.0,
         double orbitAngularSpeed = 0.0,
-        double rotationSpeed = 0.0)
+        double rotationSpeed = 0.0,
+        double orbitEccentricity = 0.0,
+        double orbitArgumentOfPeriapsis = 0.0)
         : base(
             name,
             radius,
@@ -224,7 +290,9 @@ internal sealed class Asteroid : CelestialBody
             orbitParent: orbitParent,
             orbitRadius: orbitRadius,
             orbitAngularSpeed: orbitAngularSpeed,
-            rotationSpeed: rotationSpeed)
+            rotationSpeed: rotationSpeed,
+            orbitEccentricity: orbitEccentricity,
+            orbitArgumentOfPeriapsis: orbitArgumentOfPeriapsis)
     {
     }
 

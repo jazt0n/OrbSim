@@ -571,9 +571,9 @@ public class OrbSim : Game
         Vector2 screenCenter = new(viewport.Width * 0.5f, viewport.Height * 0.5f);
         Matrix cameraTransform = _camera.GetTransform(screenCenter);
 
-        // 1. Fixed background stars
+        // 1. Fixed background stars (rotated with camera view)
         _spriteBatch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend);
-        _effects.DrawStars(_spriteBatch, _pixel, viewport, 1f - skyTint * 0.9f);
+        _effects.DrawStars(_spriteBatch, _pixel, viewport, 1f - skyTint * 0.9f, _camera.Rotation);
         _spriteBatch.End();
 
         // 2. Solar corona, Earth atmosphere halo, and celestial body textures
@@ -591,6 +591,7 @@ public class OrbSim : Game
             0f);
 
         _effects.DrawSolarEffects(_spriteBatch, _rcsPuffTexture, _world.Sun, (float)gameTime.TotalGameTime.TotalSeconds);
+        _effects.DrawCometTail(_spriteBatch, _rcsPuffTexture, _world.Comet, _world.Sun, (float)gameTime.TotalGameTime.TotalSeconds);
 
         _spriteBatch.Draw(
             _atmosphereTexture,
