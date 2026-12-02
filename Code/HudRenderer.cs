@@ -6,7 +6,6 @@ namespace OrbSim;
 
 internal sealed class HudRenderer
 {
-    public bool ShowBottomControlsHint { get; set; }
     public bool ShowSoiCircles { get; set; }
 
     public void Draw(
@@ -171,21 +170,6 @@ internal sealed class HudRenderer
                 new Color(210, 145, 255),
                 new Color(235, 200, 255),
                 alpha);
-        }
-
-        if (ShowBottomControlsHint)
-        {
-            int bottomY = viewport.Height - 36;
-            spriteBatch.DrawString(
-                font,
-                "[SPACE] Thrust  [A/D] Rotate  [C] Circularize  [N] Ship Zoom  [M] Map (Hold 1s: Flight)  [1-4] Warp  [R] Reset  [ESC] Menu",
-                new Vector2(20f, bottomY),
-                Color.White * 0.75f,
-                0f,
-                Vector2.Zero,
-                0.74f,
-                SpriteEffects.None,
-                0f);
         }
     }
 
