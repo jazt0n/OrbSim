@@ -459,7 +459,7 @@ internal sealed class MenuController
             SpriteEffects.None,
             0f);
 
-        const string version = "v1.1";
+        const string version = "v1.2";
         Vector2 versionSize = font.MeasureString(version) * creditScale;
         spriteBatch.DrawString(
             font,

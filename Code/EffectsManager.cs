@@ -26,13 +26,13 @@ internal sealed class EffectsManager
     public EffectsManager()
     {
         var starRng = new Random(42);
-        _stars = new Star[260];
+        _stars = new Star[600];
         for (int i = 0; i < _stars.Length; i++)
         {
             float brightness = 0.25f + (float)starRng.NextDouble() * 0.65f;
             _stars[i] = new Star(
-                (float)starRng.NextDouble(),
-                (float)starRng.NextDouble(),
+                (float)starRng.NextDouble() - 0.5f,
+                (float)starRng.NextDouble() - 0.5f,
                 1f + (float)starRng.NextDouble() * 1.4f,
                 new Color(brightness, brightness, MathF.Min(1f, brightness + 0.08f)));
         }
@@ -291,17 +291,84 @@ internal sealed class EffectsManager
         }
     }
 
-    public void DrawStars(SpriteBatch spriteBatch, Texture2D pixel, Viewport viewport, float alphaScale)
+    public void DrawCometTail(SpriteBatch spriteBatch, Texture2D puffTexture, CelestialBody comet, CelestialBody sun, float time)
+    {
+        if (puffTexture == null)
+            return;
+
+        Vector2 away = comet.Position - sun.Position;
+        float dist = away.Length();
+        if (dist >= SimConstants.JupiterOrbitRadius || dist < 1f)
+            return;
+
+        Vector2 awayDir = away / dist;
+        float intensity = Math.Clamp((SimConstants.JupiterOrbitRadius - dist) / (SimConstants.JupiterOrbitRadius - 65000f), 0.15f, 1f);
+        float tailLength = comet.Radius * (8f + 14f * intensity);
+        Vector2 origin = new(puffTexture.Width * 0.5f, puffTexture.Height * 0.5f);
+
+        const int segments = 28;
+        for (int i = 0; i < segments; i++)
+        {
+            float t = i / (float)(segments - 1);
+            float distAlong = comet.Radius * 0.35f + t * tailLength;
+            float shimmer = MathF.Sin(time * 6.5f - t * 9f) * comet.Radius * 0.14f * t;
+            Vector2 perp = new(-awayDir.Y, awayDir.X);
+            Vector2 pos = comet.Position + awayDir * distAlong + perp * shimmer;
+
+            float width = comet.Radius * MathHelper.Lerp(1.6f, 0.22f, t) * (0.75f + 0.35f * intensity);
+            float alpha = (1f - t) * (1f - t) * (0.35f + 0.55f * intensity);
+
+            // Outer soft blue ion glow
+            spriteBatch.Draw(
+                puffTexture,
+                pos,
+                null,
+                new Color(55, 145, 255) * (alpha * 0.5f),
+                0f,
+                origin,
+                (width * 1.9f) / puffTexture.Width,
+                SpriteEffects.None,
+                0f);
+
+            // Brighter cyan-blue core streak
+            spriteBatch.Draw(
+                puffTexture,
+                pos,
+                null,
+                new Color(145, 225, 255) * (alpha * 0.85f),
+                0f,
+                origin,
+                width / puffTexture.Width,
+                SpriteEffects.None,
+                0f);
+        }
+    }
+
+    public void DrawStars(SpriteBatch spriteBatch, Texture2D pixel, Viewport viewport, float alphaScale, float cameraRotation = 0f)
     {
         if (alphaScale <= 0.01f)
             return;
 
+        Vector2 screenCenter = new(viewport.Width * 0.5f, viewport.Height * 0.5f);
+        float diag = MathF.Sqrt(viewport.Width * viewport.Width + viewport.Height * viewport.Height);
+        float cos = MathF.Cos(cameraRotation);
+        float sin = MathF.Sin(cameraRotation);
+
         for (int i = 0; i < _stars.Length; i++)
         {
             ref readonly var star = ref _stars[i];
+            float sx = star.X * diag;
+            float sy = star.Y * diag;
+            Vector2 pos = new(
+                screenCenter.X + sx * cos - sy * sin,
+                screenCenter.Y + sx * sin + sy * cos);
+
+            if (pos.X < -4f || pos.X > viewport.Width + 4f || pos.Y < -4f || pos.Y > viewport.Height + 4f)
+                continue;
+
             spriteBatch.Draw(
                 pixel,
-                new Vector2(star.X * viewport.Width, star.Y * viewport.Height),
+                pos,
                 null,
                 star.Color * alphaScale,
                 0f,

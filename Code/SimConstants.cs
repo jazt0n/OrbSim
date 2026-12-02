@@ -79,6 +79,12 @@ internal static class SimConstants
     public const float PlutoOrbitRadius = EarthOrbitRadius * 4f;
     public const float PlutoGroundFadeAltitude = 70f;
 
+    public const float CometRadius = DeimosRadius * 3f;
+    public const float CometSemiMajorAxis = 375000f;
+    public const double CometEccentricity = 0.825;
+    public const double CometArgumentOfPeriapsis = 0.65;
+    public const float CometSoi = 18000f;
+
     public const float MysteryRadius = JupiterRadius;
     public const double MysteryPositionX = -3_357_500.0;
     public const double MysteryPositionY = -1_535_000.0;
@@ -102,6 +108,7 @@ internal static class SimConstants
     public const double GmGanymede = GmEarth * 0.030;
     public const double GmCallisto = GmEarth * 0.022;
     public const double GmPluto = GmEarth * 0.004;
+    public const double GmComet = GmEarth * 0.004;
     public const double GmMystery = GmJupiter * 2.0;
     public const double GmSun = GmEarthBase * 10.0;
 

@@ -6,7 +6,6 @@ namespace OrbSim;
 
 internal sealed class HudRenderer
 {
-    public bool ShowBottomControlsHint { get; set; }
     public bool ShowSoiCircles { get; set; }
 
     public void Draw(
@@ -172,21 +171,6 @@ internal sealed class HudRenderer
                 new Color(235, 200, 255),
                 alpha);
         }
-
-        if (ShowBottomControlsHint)
-        {
-            int bottomY = viewport.Height - 36;
-            spriteBatch.DrawString(
-                font,
-                "[SPACE] Thrust  [A/D] Rotate  [C] Circularize  [N] Ship Zoom  [M] Map (Hold 1s: Flight)  [1-4] Warp  [R] Reset  [ESC] Menu",
-                new Vector2(20f, bottomY),
-                Color.White * 0.75f,
-                0f,
-                Vector2.Zero,
-                0.74f,
-                SpriteEffects.None,
-                0f);
-        }
     }
 
     public void DrawMapOverlays(
@@ -205,6 +189,7 @@ internal sealed class HudRenderer
         DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Sun.Position, screenCenter), SimConstants.MarsOrbitRadius * camera.Zoom, 180, new Color(225, 110, 90) * 0.08f, 1f);
         DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Sun.Position, screenCenter), SimConstants.JupiterOrbitRadius * camera.Zoom, 200, new Color(235, 165, 105) * 0.08f, 1f);
         DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Sun.Position, screenCenter), SimConstants.PlutoOrbitRadius * camera.Zoom, 200, new Color(185, 155, 165) * 0.08f, 1f);
+        DrawEllipticalOrbitOutline(spriteBatch, pixel, camera, screenCenter, world.Comet, 180, new Color(120, 210, 255) * 0.12f, 1f);
         DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Earth.Position, screenCenter), SimConstants.MoonOrbitRadius * camera.Zoom, 140, Color.White * 0.08f, 1f);
         DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mars.Position, screenCenter), SimConstants.DeimosOrbitRadius * camera.Zoom, 96, Color.White * 0.08f, 1f);
         DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Jupiter.Position, screenCenter), SimConstants.IoOrbitRadius * camera.Zoom, 96, Color.White * 0.08f, 1f);
@@ -238,6 +223,7 @@ internal sealed class HudRenderer
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mars.Position, screenCenter), 7f, 24, new Color(225, 110, 90) * 0.75f, 1.2f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Jupiter.Position, screenCenter), 9f, 24, new Color(235, 165, 105) * 0.8f, 1.3f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Pluto.Position, screenCenter), 6f, 20, new Color(185, 155, 165) * 0.75f, 1.1f);
+                DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Comet.Position, screenCenter), 6f, 20, new Color(120, 210, 255) * 0.85f, 1.2f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Mystery.Position, screenCenter), 9f, 24, new Color(210, 175, 255) * 0.8f, 1.3f);
                 DrawPrimitives.DrawCircleOutline(spriteBatch, pixel, camera.WorldToScreen(world.Moon.Position, screenCenter), 5f, 16, Color.LightGray * 0.7f, 1f);
             }
@@ -253,6 +239,7 @@ internal sealed class HudRenderer
             DrawMapLabel(spriteBatch, font, camera, world.Mars.Position, world.Mars.Radius, 14f, "Mars", new Color(235, 120, 100), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Jupiter.Position, world.Jupiter.Radius, 14f, "Jupiter", new Color(235, 165, 105), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Pluto.Position, world.Pluto.Radius, 12f, "Pluto", new Color(195, 165, 175), screenCenter, viewport);
+            DrawMapLabel(spriteBatch, font, camera, world.Comet.Position, world.Comet.Radius, 12f, "Comet", new Color(140, 225, 255), screenCenter, viewport);
             DrawMapLabel(spriteBatch, font, camera, world.Mystery.Position, world.Mystery.Radius, 14f, "?", new Color(210, 175, 255), screenCenter, viewport);
         }
         else
@@ -285,6 +272,8 @@ internal sealed class HudRenderer
                 DrawMapLabel(spriteBatch, font, camera, world.Callisto.Position, world.Callisto.Radius, 10f, "Callisto", Color.LightGray, screenCenter, viewport);
             else if (focus == world.Pluto)
                 DrawMapLabel(spriteBatch, font, camera, world.Pluto.Position, world.Pluto.Radius, 12f, "Pluto", new Color(195, 165, 175), screenCenter, viewport);
+            else if (focus == world.Comet)
+                DrawMapLabel(spriteBatch, font, camera, world.Comet.Position, world.Comet.Radius, 12f, "Comet", new Color(140, 225, 255), screenCenter, viewport);
             else if (focus == world.Mystery)
                 DrawMapLabel(spriteBatch, font, camera, world.Mystery.Position, world.Mystery.Radius, 14f, "?", new Color(210, 175, 255), screenCenter, viewport);
         }
@@ -297,6 +286,26 @@ internal sealed class HudRenderer
 
         if (camera.Mode == CameraMode.SolarMap)
             DrawOffscreenShipIndicator(spriteBatch, pixel, font, camera, ship.Position, screenCenter, viewport);
+    }
+
+    private static void DrawEllipticalOrbitOutline(
+        SpriteBatch spriteBatch,
+        Texture2D pixel,
+        CameraController camera,
+        Vector2 screenCenter,
+        CelestialBody body,
+        int segments,
+        Color color,
+        float thickness)
+    {
+        Vector2 prev = camera.WorldToScreen(body.GetOrbitPointAtEccentricAnomaly(0.0), screenCenter);
+        for (int i = 1; i <= segments; i++)
+        {
+            double ea = (i / (double)segments) * Math.PI * 2.0;
+            Vector2 next = camera.WorldToScreen(body.GetOrbitPointAtEccentricAnomaly(ea), screenCenter);
+            DrawPrimitives.DrawLine(spriteBatch, pixel, prev, next, color, thickness);
+            prev = next;
+        }
     }
 
     private static int GetGaugeWidth(Viewport viewport) =>
